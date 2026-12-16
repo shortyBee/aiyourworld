@@ -752,7 +752,7 @@
         const endpoint = isGroq
           ? ('https://' + host + '/openai/v1/chat/completions')
           : ('https://' + host + '/api/v1/chat/completions');
-        const chosenModel = isGroq ? 'llama-3.3-70b-versatile' : 'openrouter/free';
+                let chosenModel = isGroq ? 'openai/gpt-oss-120b' : 'openrouter/free';
 
         const res = await fetch(endpoint, {
           method: 'POST',
