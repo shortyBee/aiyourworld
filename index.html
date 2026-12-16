@@ -752,13 +752,30 @@
         const endpoint = isGroq
           ? ('https://' + host + '/openai/v1/chat/completions')
           : ('https://' + host + '/api/v1/chat/completions');
-                let chosenModel = isGroq ? 'openai/gpt-oss-120b' : 'openrouter/free';
+                        const reqBody = isGroq
+          ? { model: 'openai/gpt-oss-120b', messages: messages }
+          : {
+              model: 'openrouter/free',
+              models: new Array(
+                'openrouter/free',
+                'meta-llama/llama-3.3-70b-instruct:free',
+                'google/gemma-3-27b-it:free',
+                'mistralai/mistral-small-3.1-24b-instruct:free'
+              ),
+              messages: messages
+            };
 
         const res = await fetch(endpoint, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey },
-          body: JSON.stringify({ model: chosenModel, messages: messages })
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + apiKey,
+            'HTTP-Referer': 'https://' + 'shortybee.github.io',
+            'X-Title': 'AI YourWorld'
+          },
+          body: JSON.stringify(reqBody)
         });
+
         const data = await res.json();
         if (data.error) throw new Error(data.error.message);
         return data.choices.at(0).message.content;
