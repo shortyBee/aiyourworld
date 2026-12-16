@@ -195,9 +195,10 @@
     <div class="row">
       <div>
         <label>API Provider</label>
-        <select id="provider" onchange="saveProfile()">
+                <select id="provider" onchange="saveProfile()">
           <option value="gemini">Google AI Studio (Free - Gemini 3.5 Flash-Lite)</option>
-          <option value="openrouter">OpenRouter (Unfiltered Models)</option>
+          <option value="openrouter">OpenRouter (Free Auto-Router)</option>
+          <option value="groq">Groq (Free - Llama 3.3 70B Fast)</option>
         </select>
       </div>
       <div>
@@ -738,7 +739,7 @@
           });
         }
         return fullText;
-      } else {
+            } else {
         const messages = overridePrompt
           ? new Array({ role: 'system', content: sysPrompt }, { role: 'user', content: overridePrompt })
           : new Array({ role: 'system', content: sysPrompt }).concat(history.map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.text })));
@@ -746,11 +747,17 @@
           const cue = special === 'webtoon' ? '(Generate a 4-panel Webtoon comic script of the current scene.)' : '(Continue the scene.)';
           messages.push({ role: 'user', content: cue });
         }
-        const orHost = 'openrouter.' + 'ai';
-        const res = await fetch('https://' + orHost + '/api/v1/chat/completions', {
+        const isGroq = provider === 'groq';
+        const host = isGroq ? ('api.' + 'groq.com') : ('openrouter.' + 'ai');
+        const endpoint = isGroq
+          ? ('https://' + host + '/openai/v1/chat/completions')
+          : ('https://' + host + '/api/v1/chat/completions');
+        const chosenModel = isGroq ? 'llama-3.3-70b-versatile' : 'openrouter/free';
+
+        const res = await fetch(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey },
-          body: JSON.stringify({ model: 'gryphe/mythomax-l2-13b:free', messages: messages })
+          body: JSON.stringify({ model: chosenModel, messages: messages })
         });
         const data = await res.json();
         if (data.error) throw new Error(data.error.message);
