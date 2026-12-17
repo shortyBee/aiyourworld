@@ -764,9 +764,16 @@
         });
 
 
-        const data = await res.json();
-        if (data.error) throw new Error(data.error.message);
-        return data.choices.at(0).message.content;
+                const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          const errMsg = data?.error?.message || data?.message || data?.detail || `HTTP ${res.status}`;
+          throw new Error(typeof errMsg === 'string' ? errMsg : JSON.stringify(errMsg));
+        }
+        const reply = data?.choices?.[0]?.message?.content;
+        if (!reply) {
+          throw new Error('Empty response from API: ' + JSON.stringify(data));
+        }
+        return reply;
       }
     } catch (err) {
       if (streamToLast) {
