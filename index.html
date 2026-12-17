@@ -195,10 +195,10 @@
     <div class="row">
       <div>
         <label>API Provider</label>
-                <select id="provider" onchange="saveProfile()">
+                        <select id="provider" onchange="saveProfile()">
           <option value="gemini">Google AI Studio (Free - Gemini 3.5 Flash-Lite)</option>
-          <option value="openrouter">OpenRouter (Free Auto-Router)</option>
-          <option value="groq">Groq (Free - Llama 3.3 70B Fast)</option>
+          <option value="groq">Groq (Free - Ultra Fast)</option>
+          <option value="mistral">Mistral AI (Free - Creative Roleplay)</option>
         </select>
       </div>
       <div>
@@ -747,41 +747,22 @@
           const cue = special === 'webtoon' ? '(Generate a 4-panel Webtoon comic script of the current scene.)' : '(Continue the scene.)';
           messages.push({ role: 'user', content: cue });
         }
-        const isGroq = provider === 'groq';
-        const host = isGroq ? ('api.' + 'groq.com') : ('openrouter.' + 'ai');
+                const isGroq = provider === 'groq';
+        const host = isGroq ? ('api.' + 'groq.com') : ('api.' + 'mistral.ai');
         const endpoint = isGroq
           ? ('https://' + host + '/openai/v1/chat/completions')
-          : ('https://' + host + '/api/v1/chat/completions');
-                                let chosenModel = 'openai/gpt-oss-120b';
-        if (!isGroq) {
-          chosenModel = 'openrouter/free';
-          try {
-            const mRes = await fetch('https://' + host + '/api/v1/models');
-            const mData = await mRes.json();
-            const freeModels = (mData.data || new Array()).filter(m =>
-              m.id.endsWith(':free') &&
-              !m.id.includes('vision') &&
-              !m.id.includes('guard') &&
-              !m.id.includes('1.2b')
-            );
-            const bigModel = freeModels.find(m =>
-              m.id.includes('70b') || m.id.includes('27b') || m.id.includes('24b') || m.id.includes('32b') || m.id.includes('mistral') || m.id.includes('gemma') || m.id.includes('llama')
-            );
-            if (bigModel) chosenModel = bigModel.id;
-            else if (freeModels.length > 0) chosenModel = freeModels.at(0).id;
-          } catch (e) {}
-        }
+          : ('https://' + host + '/v1/chat/completions');
+        const chosenModel = isGroq ? 'openai/gpt-oss-120b' : 'mistral-small-latest';
 
         const res = await fetch(endpoint, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'Authorization': 'Bearer ' + apiKey,
-            'HTTP-Referer': 'https://' + 'shortybee.github.io',
-            'X-Title': 'AI YourWorld'
+            'Authorization': 'Bearer ' + apiKey
           },
           body: JSON.stringify({ model: chosenModel, messages: messages })
         });
+
 
         const data = await res.json();
         if (data.error) throw new Error(data.error.message);
