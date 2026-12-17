@@ -187,7 +187,7 @@
     <h2 style="margin:0;">🔑 Step 1: Connect Your Free AI Key</h2>
     <div style="background:rgba(124,92,255,0.12); border:1px solid var(--accent); border-radius:10px; padding:12px; font-size:0.85rem; line-height:1.45;">
       <strong style="color:var(--accent); display:block; margin-bottom:4px;">⚡ How to play for free in 30 seconds:</strong>
-      1. Choose <strong>Google AI Studio</strong> (fast & free) or <strong>OpenRouter</strong> (unfiltered models) below.<br/>
+            1. Choose <strong>Google AI Studio</strong> (fast & free) or <strong>Groq</strong> (ultra fast & free) below.<br/>
       2. Get your free key, copy it, and paste it into the box.<br/>
       3. Your key stays 100% private on your own device—zero ads, zero coins!
     </div>
@@ -198,7 +198,6 @@
                         <select id="provider" onchange="saveProfile()">
           <option value="gemini">Google AI Studio (Free - Gemini 3.5 Flash-Lite)</option>
           <option value="groq">Groq (Free - Ultra Fast)</option>
-          <option value="mistral">Mistral AI (Free - Creative Roleplay)</option>
         </select>
       </div>
       <div>
@@ -748,11 +747,8 @@
           messages.push({ role: 'user', content: cue });
         }
                 const isGroq = provider === 'groq';
-        const host = isGroq ? ('api.' + 'groq.com') : ('api.' + 'mistral.ai');
-        const endpoint = isGroq
-          ? ('https://' + host + '/openai/v1/chat/completions')
-          : ('https://' + host + '/v1/chat/completions');
-        const chosenModel = isGroq ? 'openai/gpt-oss-120b' : 'mistral-small-latest';
+                const endpoint = 'https://api.groq.com/openai/v1/chat/completions';
+        const chosenModel = 'openai/gpt-oss-120b';
 
         const res = await fetch(endpoint, {
           method: 'POST',
