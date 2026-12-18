@@ -463,6 +463,7 @@
     alert('⚠️ Storage full! Your character could not be saved. Try using a smaller profile picture or background image.');
     return;
   }
+    publishBotToCloud(data);
     showView('homeView');
   }
 
@@ -784,6 +785,79 @@
       return null;
     }
   }
+  // --- SUPABASE PUBLIC CHARACTERS CONFIG ---
+const SUPABASE_URL = 'https://delvlidbdfmtblxyzksg.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_Ot7k0uBYGlLCw2bHshydmQ_EJp5wcKl';
+
+async function loadPublicBotsFromCloud() {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/public_bots?select=*&order=created_at.desc`, {
+      headers: {
+        'apikey': SUPABASE_KEY,
+        'Authorization': `Bearer ${SUPABASE_KEY}`
+      }
+    });
+    if (!res.ok) return;
+    const cloudBots = await res.json();
+    cloudBots.forEach(cb => {
+      if (!bots.some(b => b.id === cb.id)) {
+        bots.unshift({
+          id: cb.id,
+          name: cb.name,
+          tagline: cb.tagline || '',
+          tags: cb.tags || [],
+          prompt: cb.prompt || '',
+          greeting: cb.greeting || '',
+          dialogue: cb.dialogue || '',
+          pfp: cb.pfp || '',
+          bg: cb.bg || '',
+          userBg: cb.user_bg || 'pfp',
+          chats: cb.chats || '0',
+          isPublic: true,
+          isCloud: true
+        });
+      }
+    });
+    if (typeof renderHome === 'function') renderHome();
+  } catch (e) {
+    console.warn('Could not load cloud bots:', e);
+  }
+}
+
+async function publishBotToCloud(bot) {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/public_bots`, {
+      method: 'POST',
+      headers: {
+        'apikey': SUPABASE_KEY,
+        'Authorization': `Bearer ${SUPABASE_KEY}`,
+        'Content-Type': 'application/json',
+        'Prefer': 'resolution=merge-duplicates'
+      },
+      body: JSON.stringify({
+        id: bot.id,
+        name: bot.name,
+        tagline: bot.tagline || '',
+        tags: bot.tags || [],
+        prompt: bot.prompt || '',
+        greeting: bot.greeting || '',
+        dialogue: bot.dialogue || '',
+        pfp: bot.pfp || '',
+        bg: bot.bg || '',
+        user_bg: bot.userBg || 'pfp',
+        chats: bot.chats || '1'
+      })
+    });
+    if (!res.ok) {
+      const err = await res.text();
+      console.warn('Cloud publish failed:', err);
+    }
+  } catch (e) {
+    console.warn('Cloud publish error:', e);
+  }
+}
+
+loadPublicBotsFromCloud();
 </script>
 </body>
 </html>
