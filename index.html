@@ -457,7 +457,12 @@
     };
     const idx = bots.findIndex(b => b.id === id);
     if (idx >= 0) bots.splice(idx, 1, data); else bots.unshift(data);
+      try {
     localStorage.setItem('yw_bots_v4', JSON.stringify(bots));
+  } catch (e) {
+    alert('⚠️ Storage full! Your character could not be saved. Try using a smaller profile picture or background image.');
+    return;
+  }
     showView('homeView');
   }
 
