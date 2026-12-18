@@ -785,79 +785,109 @@
       return null;
     }
   }
-  // --- SUPABASE PUBLIC CHARACTERS CONFIG ---
-const SUPABASE_URL = 'https://delvlidbdfmtblxyzksg.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_Ot7k0uBYGlLCw2bHshydmQ_EJp5wcKl';
+    // --- SUPABASE PUBLIC CHARACTERS CONFIG ---
+  const SUPABASE_URL = 'https://delvlidbdfmtblxyzksg.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_Ot7k0uBYGlLCw2bHshydmQ_EJp5wcKl';
 
-async function loadPublicBotsFromCloud() {
-  try {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/public_bots?select=*&order=created_at.desc`, {
-      headers: {
-        'apikey': SUPABASE_KEY,
-        'Authorization': `Bearer ${SUPABASE_KEY}`
-      }
-    });
-    if (!res.ok) return;
-    const cloudBots = await res.json();
-    cloudBots.forEach(cb => {
-      if (!bots.some(b => b.id === cb.id)) {
-        bots.unshift({
+  function normalizeTagsForUi(tags) {
+    if (Array.isArray(tags)) return tags.filter(Boolean).join(', ') || 'OC';
+    if (typeof tags === 'string' && tags.trim()) return tags.trim();
+    return 'OC';
+  }
+
+  async function loadPublicBotsFromCloud() {
+    try {
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/public_bots?select=*&order=created_at.desc`, {
+        headers: {
+          'apikey': SUPABASE_KEY,
+          'Authorization': `Bearer ${SUPABASE_KEY}`
+        }
+      });
+      if (!res.ok) return;
+      const cloudBots = await res.json();
+      let changed = false;
+
+      cloudBots.forEach(cb => {
+        const mapped = {
           id: cb.id,
-          name: cb.name,
-          tagline: cb.tagline || '',
-          tags: cb.tags || [],
-          prompt: cb.prompt || '',
+          name: cb.name || 'Unnamed',
+          emoji: cb.emoji || '✨',
+          privacy: 'public',
+          tag: normalizeTagsForUi(cb.tags ?? cb.tag),
+          bio: cb.tagline || cb.bio || '',
           greeting: cb.greeting || '',
+          prompt: cb.prompt || '',
           dialogue: cb.dialogue || '',
           pfp: cb.pfp || '',
           bg: cb.bg || '',
-          userBg: cb.user_bg || 'pfp',
+          userBg: '',
+          bgMode: (cb.user_bg === 'botBg' || cb.user_bg === 'userBg') ? cb.user_bg : 'pfp',
           chats: cb.chats || '0',
+          location: '',
+          relation: '',
+          logs: '',
           isPublic: true,
           isCloud: true
-        });
+        };
+
+        const idx = bots.findIndex(b => b.id === cb.id);
+        if (idx === -1) {
+          bots.unshift(mapped);
+          changed = true;
+        } else {
+          bots[idx] = { ...bots[idx], ...mapped, bio: mapped.bio || bots[idx].bio || '' };
+          changed = true;
+        }
+      });
+
+      if (changed) {
+        try { localStorage.setItem('yw_bots_v4', JSON.stringify(bots)); } catch (e) {}
       }
-    });
-    if (typeof renderHome === 'function') renderHome();
-  } catch (e) {
-    console.warn('Could not load cloud bots:', e);
-  }
-}
-
-async function publishBotToCloud(bot) {
-  try {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/public_bots`, {
-      method: 'POST',
-      headers: {
-        'apikey': SUPABASE_KEY,
-        'Authorization': `Bearer ${SUPABASE_KEY}`,
-        'Content-Type': 'application/json',
-        'Prefer': 'resolution=merge-duplicates'
-      },
-      body: JSON.stringify({
-        id: bot.id,
-        name: bot.name,
-        tagline: bot.tagline || '',
-        tags: bot.tags || [],
-        prompt: bot.prompt || '',
-        greeting: bot.greeting || '',
-        dialogue: bot.dialogue || '',
-        pfp: bot.pfp || '',
-        bg: bot.bg || '',
-        user_bg: bot.userBg || 'pfp',
-        chats: bot.chats || '1'
-      })
-    });
-    if (!res.ok) {
-      const err = await res.text();
-      console.warn('Cloud publish failed:', err);
+      if (typeof renderBotGrid === 'function') renderBotGrid();
+    } catch (e) {
+      console.warn('Could not load cloud bots:', e);
     }
-  } catch (e) {
-    console.warn('Cloud publish error:', e);
   }
-}
 
-loadPublicBotsFromCloud();
+  async function publishBotToCloud(bot) {
+    try {
+      const tagsArray = Array.isArray(bot.tags)
+        ? bot.tags
+        : (bot.tag || '').split(',').map(t => t.trim()).filter(Boolean);
+
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/public_bots`, {
+        method: 'POST',
+        headers: {
+          'apikey': SUPABASE_KEY,
+          'Authorization': `Bearer ${SUPABASE_KEY}`,
+          'Content-Type': 'application/json',
+          'Prefer': 'resolution=merge-duplicates'
+        },
+        body: JSON.stringify({
+          id: bot.id,
+          name: bot.name,
+          tagline: bot.bio || bot.tagline || '',
+          tags: tagsArray,
+          prompt: bot.prompt || '',
+          greeting: bot.greeting || '',
+          dialogue: bot.dialogue || '',
+          pfp: bot.pfp || '',
+          bg: bot.bg || '',
+          user_bg: bot.bgMode || bot.userBg || 'pfp',
+          chats: bot.chats || '1'
+        })
+      });
+      if (!res.ok) {
+        const err = await res.text();
+        console.warn('Cloud publish failed:', err);
+      }
+    } catch (e) {
+      console.warn('Cloud publish error:', e);
+    }
+  }
+
+  loadPublicBotsFromCloud();
+
 </script>
 </body>
 </html>
