@@ -169,7 +169,7 @@
     <div><label>Opening Greeting</label><textarea id="bGreeting" placeholder="*Smiles warmly.* Come on over..."></textarea></div>
     <div><label>Background, Personality & Lore (Up to 50,000 characters)</label><textarea id="bPrompt" maxlength="50000" style="min-height:110px;" placeholder="Write detailed personality, traits (bold, possessive, sweet, humorous), and world rules..."></textarea></div>
     <div><label>Example Dialogue Style (How they talk)</label><textarea id="bDialogue" maxlength="10000" placeholder='Example: "You really think you can walk away that easily?" *He smirks.*'></textarea></div>
-    <div class="row"><button onclick="saveBot()">💾 Save Bot</button><button class="secondary" onclick="showView('homeView')">Cancel</button></div>
+    <div class="row"><button onclick="saveBot()">💾 Save Bot</button><button class="danger" onclick="deleteBot()">🗑️ Delete</button><button class="secondary" onclick="showView('homeView')">Cancel</button></div>
   </div>
 </div>
 
@@ -409,10 +409,26 @@
     });
   }
 
-  function handleBotImg(e, type) {
-    const file = e.target.files[0]; if (!file) return;
+    function handleBotImg(e, type) {
+    const file = e.target.files[0];
+    if (!file) return;
     const reader = new FileReader();
-    reader.onload = () => { if (type === 'pfp') tempPfp = reader.result; else tempBg = reader.result; alert('Image loaded!'); };
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const max = (type === 'pfp') ? 320 : 640;
+        let w = img.width, h = img.height;
+        if (w > h && w > max) { h = Math.round(h * max / w); w = max; }
+        else if (h > max) { w = Math.round(w * max / h); h = max; }
+        canvas.width = w; canvas.height = h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        const compressed = canvas.toDataURL('image/jpeg', 0.72);
+        if (type === 'pfp') tempPfp = compressed; else tempBg = compressed;
+        alert('Image loaded!');
+      };
+      img.src = reader.result;
+    };
     reader.readAsDataURL(file);
   }
 
@@ -438,11 +454,16 @@
     showView('createView');
   }
 
-  function saveBot() {
+    function saveBot() {
     const id = document.getElementById('editBotId').value || ('bot_' + Date.now());
     const old = bots.find(b => b.id === id) || {};
+    if (old.isCloud && old.creatorId && old.creatorId !== myCreatorId) {
+      return alert('You can only edit or delete characters you created.');
+    }
     const data = {
-      id, name: document.getElementById('bName').value.trim() || 'Unnamed',
+      id,
+      creatorId: old.creatorId || myCreatorId,
+      name: document.getElementById('bName').value.trim() || 'Unnamed',
       privacy: document.getElementById('bPrivacy').value,
       emoji: document.getElementById('bEmoji').value.trim() || '✨',
       tag: document.getElementById('bTag').value.trim() || 'OC',
@@ -457,15 +478,18 @@
     };
     const idx = bots.findIndex(b => b.id === id);
     if (idx >= 0) bots.splice(idx, 1, data); else bots.unshift(data);
-      try {
-    localStorage.setItem('yw_bots_v4', JSON.stringify(bots));
-  } catch (e) {
-    alert('⚠️ Storage full! Your character could not be saved. Try using a smaller profile picture or background image.');
-    return;
-  }
-    publishBotToCloud(data);
+    try {
+      localStorage.setItem('yw_bots_v4', JSON.stringify(bots));
+    } catch (e) {
+      alert('⚠️ Storage full! Your character could not be saved. Try using a smaller profile picture or background image.');
+      return;
+    }
+    if (data.privacy === 'public') {
+      publishBotToCloud(data);
+    }
     showView('homeView');
   }
+
 
   function savePersona() {
     const name = document.getElementById('pName').value.trim();
@@ -579,6 +603,9 @@
   function startChat(botId) {
     activeBotId = botId; const bot = bots.find(b => b.id === botId);
     document.getElementById('chatDrawer').classList.remove('open');
+        const isOwner = !bot.isCloud || (bot.creatorId && bot.creatorId === myCreatorId);
+    const editBtn = document.querySelector('[onclick="editActiveBot()"]');
+    if (editBtn) editBtn.style.display = isOwner ? 'block' : 'none';
     document.getElementById('activeBotTitle').textContent = bot.name;
     document.getElementById('memLocation').value = bot.location || '';
     document.getElementById('memRelation').value = bot.relation || '';
@@ -785,9 +812,15 @@
       return null;
     }
   }
-    // --- SUPABASE PUBLIC CHARACTERS CONFIG ---
+      // --- SUPABASE PUBLIC CHARACTERS CONFIG ---
   const SUPABASE_URL = 'https://delvlidbdfmtblxyzksg.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_Ot7k0uBYGlLCw2bHshydmQ_EJp5wcKl';
+
+  let myCreatorId = localStorage.getItem('yw_creator_id');
+  if (!myCreatorId) {
+    myCreatorId = 'usr_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10);
+    localStorage.setItem('yw_creator_id', myCreatorId);
+  }
 
   function normalizeTagsForUi(tags) {
     if (Array.isArray(tags)) return tags.filter(Boolean).join(', ') || 'OC';
@@ -805,11 +838,11 @@
       });
       if (!res.ok) return;
       const cloudBots = await res.json();
-      let changed = false;
 
       cloudBots.forEach(cb => {
         const mapped = {
           id: cb.id,
+          creatorId: cb.creator_id || '',
           name: cb.name || 'Unnamed',
           emoji: cb.emoji || '✨',
           privacy: 'public',
@@ -833,16 +866,11 @@
         const idx = bots.findIndex(b => b.id === cb.id);
         if (idx === -1) {
           bots.unshift(mapped);
-          changed = true;
         } else {
           bots[idx] = { ...bots[idx], ...mapped, bio: mapped.bio || bots[idx].bio || '' };
-          changed = true;
         }
       });
 
-      if (changed) {
-        try { localStorage.setItem('yw_bots_v4', JSON.stringify(bots)); } catch (e) {}
-      }
       if (typeof renderBotGrid === 'function') renderBotGrid();
     } catch (e) {
       console.warn('Could not load cloud bots:', e);
@@ -865,6 +893,7 @@
         },
         body: JSON.stringify({
           id: bot.id,
+          creator_id: bot.creatorId || myCreatorId,
           name: bot.name,
           tagline: bot.bio || bot.tagline || '',
           tags: tagsArray,
@@ -886,7 +915,35 @@
     }
   }
 
+  async function deleteBot() {
+    const id = document.getElementById('editBotId').value;
+    if (!id) return;
+    const existing = bots.find(b => b.id === id);
+    if (existing && existing.isCloud && existing.creatorId && existing.creatorId !== myCreatorId) {
+      return alert('You can only edit or delete characters you created.');
+    }
+    if (!confirm('Delete this character permanently?')) return;
+
+    bots = bots.filter(b => b.id !== id);
+    try { localStorage.setItem('yw_bots_v4', JSON.stringify(bots)); } catch (e) {}
+
+    try {
+      await fetch(`${SUPABASE_URL}/rest/v1/public_bots?id=eq.${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: {
+          'apikey': SUPABASE_KEY,
+          'Authorization': `Bearer ${SUPABASE_KEY}`
+        }
+      });
+    } catch (e) {
+      console.warn('Cloud delete error:', e);
+    }
+
+    showView('homeView');
+  }
+
   loadPublicBotsFromCloud();
+
 
 </script>
 </body>
