@@ -230,6 +230,8 @@
       <div><label>Text Size</label><input type="number" id="tFontSize" value="15" min="12" max="22" oninput="applyTheme()" /></div>
     </div>
     <div class="row"><button onclick="saveTheme()">💾 Save Theme</button><button class="secondary" onclick="resetTheme()">Reset Default</button></div>
+    <hr style="border-color:var(--border); width:100%;" />
+<button class="danger" onclick="resetLocalCache()">🧹 Reset Local Cache (Keep Cloud Bots)</button>
   </div>
 </div>
 
@@ -373,6 +375,13 @@
   }
 
   function resetTheme() { localStorage.removeItem('yw_theme'); location.reload(); }
+  function resetLocalCache() {
+  if (!confirm('Clear local bots and cached chats on this device? Your public bots on Supabase stay safe.')) return;
+  localStorage.removeItem('yw_bots_v4');
+  localStorage.removeItem('yw_all_chats');
+  location.reload();
+}
+
 
   function setTagFilter(tag, btn) {
     currentTag = tag;
@@ -838,6 +847,9 @@
       });
       if (!res.ok) return;
       const cloudBots = await res.json();
+      const cloudIds = new Set(cloudBots.map(cb => cb.id));
+bots = bots.filter(b => !b.isCloud || cloudIds.has(b.id));
+
 
       cloudBots.forEach(cb => {
         const mapped = {
