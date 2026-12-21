@@ -1,0 +1,695 @@
+window.onload = () => {
+  ['provider', 'apiKey'].forEach(id => {
+    const v = localStorage.getItem('yw_' + id);
+    const el = document.getElementById(id);
+    if (v && el) el.value = v;
+  });
+
+  const t = JSON.parse(localStorage.getItem('yw_theme') || 'null');
+  if (t) {
+    document.getElementById('tAccent').value = t.accent || '#7c5cff';
+    document.getElementById('tBg').value = t.bg || '#0b0b0f';
+    document.getElementById('tFontSize').value = t.fontSize || 15;
+    applyTheme();
+  }
+
+  document.getElementById('setContentRating').value = appSettings.contentRating || 'sfw';
+  document.getElementById('setEnterSend').checked = Boolean(appSettings.enterSend);
+  document.getElementById('setAutoScroll').checked = appSettings.autoScroll !== false;
+
+  const chatBox = document.getElementById('chatBox');
+  if (chatBox) {
+    chatBox.addEventListener('scroll', () => {
+      const dist = chatBox.scrollHeight - chatBox.scrollTop - chatBox.clientHeight;
+      const btn = document.getElementById('jumpBottomBtn');
+      if (btn) btn.classList.toggle('hidden', dist < 140);
+    });
+  }
+
+  renderAuthState();
+  updateGuardUI();
+  renderBotGrid();
+  renderPersonas();
+  loadPublicBotsFromCloud();
+};
+
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function formatRoleplayText(raw) {
+  const safe = escapeHtml(raw);
+  return safe
+    .replace(/\*([^*]+)\*/g, '<span class="rp-action">*$1*</span>')
+    .replace(/&quot;([^&]+)&quot;/g, '<span class="rp-dialogue">&quot;$1&quot;</span>');
+}
+
+function showView(id) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  document.getElementById('bottomNav').style.display = (id === 'chatView') ? 'none' : 'flex';
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  if (id === 'homeView') { document.getElementById('navHome').classList.add('active'); renderBotGrid(); }
+  if (id === 'chatsListView') { document.getElementById('navChats').classList.add('active'); renderChatsTab(); }
+  if (id === 'profileView') { document.getElementById('navProfile').classList.add('active'); renderPersonas(); }
+}
+
+function saveProfile() {
+  ['provider', 'apiKey'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) localStorage.setItem('yw_' + id, el.value);
+  });
+}
+
+function handleRatingChange() {
+  const sel = document.getElementById('setContentRating');
+  if (sel.value === 'adult') {
+    const ok = confirm('Confirm you are 18+ years old to view mature characters and disable the SFW-only filter.');
+    if (!ok) sel.value = 'sfw';
+  }
+  saveSettings();
+}
+
+function applyTheme() {
+  const r = document.documentElement.style;
+  r.setProperty('--accent', document.getElementById('tAccent').value);
+  r.setProperty('--bg', document.getElementById('tBg').value);
+  r.setProperty('--font-size', document.getElementById('tFontSize').value + 'px');
+}
+
+function saveTheme() {
+  localStorage.setItem('yw_theme', JSON.stringify({
+    accent: document.getElementById('tAccent').value,
+    bg: document.getElementById('tBg').value,
+    fontSize: document.getElementById('tFontSize').value
+  }));
+  alert('Theme saved!');
+}
+
+function resetTheme() { localStorage.removeItem('yw_theme'); location.reload(); }
+
+function resetLocalCache() {
+  if (!confirm('Clear local bots and cached chats on this device? Your public bots on Supabase stay safe.')) return;
+  localStorage.removeItem('yw_bots_v4');
+  localStorage.removeItem('yw_all_chats');
+  localStorage.removeItem('yw_hidden_bots');
+  location.reload();
+}
+
+function setTagFilter(tag, btn) {
+  currentTag = tag;
+  document.querySelectorAll('#tagStrip .pill').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  renderBotGrid();
+}
+
+function renderBotGrid() {
+  const grid = document.getElementById('botGrid');
+  if (!grid) return;
+  grid.innerHTML = '';
+  const q = (document.getElementById('searchInput').value || '').toLowerCase();
+
+  bots.filter(b => {
+    if (hiddenBotIds.includes(b.id)) return false;
+    if (appSettings.contentRating !== 'adult' && b.rating === 'NSFW') return false;
+    const matchSearch = (b.name || '').toLowerCase().includes(q) || (b.bio || '').toLowerCase().includes(q) || (b.tag || '').toLowerCase().includes(q);
+    if (currentTag === 'All') return matchSearch;
+    if (currentTag === 'Private') return matchSearch && b.privacy === 'private';
+    return matchSearch && (b.tag || '').toLowerCase().includes(currentTag.toLowerCase());
+  }).forEach(bot => {
+    const card = document.createElement('div');
+    card.className = 'poly-card';
+    card.onclick = () => startChat(bot.id);
+    const coverStyle = bot.pfp ? `background-image:url(${escapeHtml(bot.pfp)})` : '';
+    const tagsHtml = (bot.tag || 'Roleplay').split(',').slice(0, 3).map(t => `<span class="mini-tag">${escapeHtml(t.trim())}</span>`).join('');
+    let badgeHtml = '';
+    if (bot.rating === 'NSFW') badgeHtml = '<span class="rating-badge nsfw">18+</span>';
+    else if (bot.rating === 'SFW') badgeHtml = '<span class="rating-badge sfw">SFW</span>';
+
+    card.innerHTML = `
+      <div class="poly-cover" style="${coverStyle}">
+        ${bot.pfp ? '' : escapeHtml(bot.emoji || '🌌')}
+        <span class="poly-badge">💬 ${escapeHtml(bot.chats || 'New')}</span>
+        ${badgeHtml}
+        ${bot.privacy === 'private' ? '<span class="priv-badge">🔒</span>' : ''}
+      </div>
+      <div class="poly-info">
+        <div class="poly-name">${escapeHtml(bot.name)}</div>
+        <div class="poly-bio">${escapeHtml(bot.bio || '')}</div>
+        <div class="poly-tags">${tagsHtml}</div>
+      </div>`;
+    grid.appendChild(card);
+  });
+}
+
+function compressImageFile(file, maxDim, callback) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      let w = img.width, h = img.height;
+      if (w > h && w > maxDim) { h = Math.round(h * maxDim / w); w = maxDim; }
+      else if (h > maxDim) { w = Math.round(w * maxDim / h); h = maxDim; }
+      canvas.width = w; canvas.height = h;
+      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+      callback(canvas.toDataURL('image/jpeg', 0.72));
+    };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function handleBotImg(e, type) {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  compressImageFile(file, type === 'pfp' ? 320 : 640, (dataUrl) => {
+    if (type === 'pfp') tempPfp = dataUrl; else tempBg = dataUrl;
+    alert('Image loaded!');
+  });
+}
+
+function openCreator(botId = null) {
+  document.getElementById('editBotId').value = botId || '';
+  tempPfp = ''; tempBg = '';
+  const delBtn = document.getElementById('creatorDeleteBtn');
+  if (botId) {
+    const b = bots.find(x => x.id === botId);
+    if (!b) return;
+    document.getElementById('creatorTitle').textContent = 'Edit Character';
+    document.getElementById('bName').value = b.name || '';
+    document.getElementById('bPrivacy').value = b.privacy || 'public';
+    document.getElementById('bRating').value = b.rating || 'SFW';
+    document.getElementById('bEmoji').value = b.emoji || '';
+    document.getElementById('bTag').value = b.tag || '';
+    document.getElementById('bBio').value = b.bio || '';
+    document.getElementById('bGreeting').value = b.greeting || '';
+    document.getElementById('bPrompt').value = b.prompt || '';
+    document.getElementById('bDialogue').value = b.dialogue || '';
+    if (delBtn) delBtn.classList.toggle('hidden', !isBotOwner(b));
+  } else {
+    document.getElementById('creatorTitle').textContent = 'Create Character or World';
+    ['bName', 'bEmoji', 'bTag', 'bBio', 'bGreeting', 'bPrompt', 'bDialogue'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('bPrivacy').value = 'public';
+    document.getElementById('bRating').value = 'SFW';
+    if (delBtn) delBtn.classList.add('hidden');
+  }
+  showView('createView');
+}
+
+function saveBot() {
+  const id = document.getElementById('editBotId').value || ('bot_' + Date.now());
+  const old = bots.find(b => b.id === id) || {};
+  if (old.id && !isBotOwner(old)) {
+    return alert('You can only edit characters you created.');
+  }
+  const privacy = document.getElementById('bPrivacy').value;
+  const data = {
+    id,
+    creatorId: old.creatorId || myCreatorId,
+    name: document.getElementById('bName').value.trim() || 'Unnamed',
+    privacy,
+    rating: document.getElementById('bRating').value || 'SFW',
+    emoji: document.getElementById('bEmoji').value.trim() || '✨',
+    tag: document.getElementById('bTag').value.trim() || 'OC',
+    bio: document.getElementById('bBio').value.trim(),
+    greeting: document.getElementById('bGreeting').value.trim(),
+    prompt: document.getElementById('bPrompt').value.trim(),
+    dialogue: document.getElementById('bDialogue').value.trim(),
+    pfp: tempPfp || old.pfp || '',
+    bg: tempBg || old.bg || '',
+    userBg: old.userBg || '',
+    bgMode: old.bgMode || 'pfp',
+    chats: old.chats || '1',
+    location: old.location || '',
+    relation: old.relation || '',
+    logs: old.logs || '',
+    isCloud: privacy === 'public' ? Boolean(old.isCloud) : false
+  };
+
+  const idx = bots.findIndex(b => b.id === id);
+  if (idx >= 0) bots.splice(idx, 1, data); else bots.unshift(data);
+
+  if (privacy === 'public') {
+    publishBotToCloud(data);
+  } else if (old.isCloud) {
+    deleteBotFromCloud(id);
+  }
+
+  if (!saveLocalBotsOnly()) {
+    alert('⚠️ Local storage full! Try a smaller image.');
+    return;
+  }
+  showView('homeView');
+}
+
+function hideActiveBot() {
+  if (!activeBotId) return;
+  if (!hiddenBotIds.includes(activeBotId)) hiddenBotIds.push(activeBotId);
+  localStorage.setItem('yw_hidden_bots', JSON.stringify(hiddenBotIds));
+  toggleChatDrawer();
+  showView('homeView');
+}
+
+async function creatorPermanentDelete(targetId) {
+  const id = targetId || document.getElementById('editBotId').value;
+  if (!id) return;
+  const existing = bots.find(b => b.id === id);
+  if (existing && !isBotOwner(existing)) {
+    return alert('Only the creator can permanently delete this bot.');
+  }
+  if (!confirm('Delete this character globally and permanently?')) return;
+
+  bots = bots.filter(b => b.id !== id);
+  saveLocalBotsOnly();
+  await deleteBotFromCloud(id);
+  showView('homeView');
+}
+
+function savePersona() {
+  const name = document.getElementById('pName').value.trim();
+  if (!name) return alert('Enter a Persona name!');
+  const p = { id: 'p_' + Date.now(), name, role: document.getElementById('pRole').value.trim(), desc: document.getElementById('pDesc').value.trim() };
+  personas.unshift(p);
+  activePersonaId = p.id;
+  localStorage.setItem('yw_personas', JSON.stringify(personas));
+  localStorage.setItem('yw_active_persona', activePersonaId);
+  ['pName', 'pRole', 'pDesc'].forEach(id => document.getElementById(id).value = '');
+  renderPersonas();
+}
+
+function renderPersonas() {
+  const list = document.getElementById('personaList');
+  if (!list) return;
+  list.innerHTML = '';
+  personas.forEach(p => {
+    const isAct = p.id === activePersonaId;
+    const div = document.createElement('div');
+    div.className = 'list-item';
+    div.innerHTML = `<div><strong>${escapeHtml(p.name)}</strong> <span class="accent-txt" style="font-size:0.8rem;">${escapeHtml(p.role)}</span><div class="muted-sm">${escapeHtml((p.desc || '').slice(0, 75))}</div></div>
+      <div style="display:flex;gap:5px;"><button class="${isAct ? '' : 'secondary'}" onclick="setActivePersona('${p.id}')">${isAct ? '✅' : 'Use'}</button><button class="danger" onclick="deletePersona('${p.id}')">✕</button></div>`;
+    list.appendChild(div);
+  });
+}
+
+function setActivePersona(id) { activePersonaId = id; localStorage.setItem('yw_active_persona', id); renderPersonas(); }
+function deletePersona(id) { personas = personas.filter(p => p.id !== id); localStorage.setItem('yw_personas', JSON.stringify(personas)); renderPersonas(); }
+
+function openGroupSetup() {
+  const box = document.getElementById('groupBotCheckboxes');
+  box.innerHTML = '';
+  bots.filter(b => !hiddenBotIds.includes(b.id)).forEach(b => {
+    box.innerHTML += `<label style="display:flex;align-items:center;gap:8px;color:var(--text);"><input type="checkbox" value="${escapeHtml(b.id)}" style="width:auto;" /> ${escapeHtml(b.emoji || '✨')} ${escapeHtml(b.name)}</label>`;
+  });
+  showView('groupView');
+}
+
+function launchGroupChat() {
+  const checked = Array.from(document.querySelectorAll('#groupBotCheckboxes input:checked')).map(el => bots.find(b => b.id === el.value)).filter(Boolean);
+  if (checked.length < 2) return alert('Select at least 2 characters!');
+  const scene = document.getElementById('groupScenario').value.trim() || 'They meet in the same room.';
+  const firstBot = checked[0];
+  const groupBot = {
+    id: 'grp_' + Date.now(), name: checked.map(b => b.name).join(' & '), emoji: '👥', privacy: 'private', rating: 'SFW',
+    tag: 'Multi-RP', bio: scene,
+    greeting: `[${firstBot.name}]: *Looks around at everyone.* "Looks like we're all here."`,
+    prompt: checked.map(b => `${b.name}: ${b.prompt}`).join('\n') + `\nSetting: ${scene}. Format speakers as [Name]: dialogue.`,
+    dialogue: '', pfp: firstBot.pfp || '', bg: '', userBg: '', bgMode: 'pfp', location: scene, relation: 'Group', logs: ''
+  };
+  bots.unshift(groupBot);
+  saveLocalBotsOnly();
+  startChat(groupBot.id);
+}
+
+function shareBot(botId) {
+  const bot = bots.find(b => b.id === botId);
+  if (!bot) return;
+  navigator.clipboard.writeText(btoa(unescape(encodeURIComponent(JSON.stringify(bot))))).then(() => alert('Bot Share Code copied!'));
+}
+
+function importBotPrompt() {
+  const code = prompt('Paste Bot Share Code:');
+  if (!code) return;
+  try {
+    const bot = JSON.parse(decodeURIComponent(escape(atob(code.trim()))));
+    bot.id = 'bot_' + Date.now();
+    bot.isCloud = false;
+    bots.unshift(bot);
+    saveLocalBotsOnly();
+    renderBotGrid();
+    alert('Imported!');
+  } catch (e) {
+    alert('Invalid code.');
+  }
+}
+
+function renderChatsTab() {
+  const act = document.getElementById('activeChatsList');
+  act.innerHTML = '';
+  bots.filter(b => (allChats[b.id] || []).length > 0).forEach(b => {
+    const last = allChats[b.id][allChats[b.id].length - 1];
+    const lastText = Array.isArray(last.variants) ? last.variants[last.activeVariant || 0] : (last.text || '');
+    act.innerHTML += `<div class="list-item" onclick="startChat('${escapeHtml(b.id)}')" style="cursor:pointer;"><div><strong>${escapeHtml(b.name)}</strong><div class="muted-sm">${escapeHtml(lastText.slice(0, 60))}...</div></div><span>💬</span></div>`;
+  });
+
+  const arc = document.getElementById('archiveList');
+  arc.innerHTML = archives.length ? '' : '<p class="muted-sm">No archived storylines yet.</p>';
+  archives.forEach((a, i) => {
+    arc.innerHTML += `<div class="list-item"><div><strong>${escapeHtml(a.botName)}</strong><div class="muted-sm">${escapeHtml(a.date)}</div></div><div style="display:flex;gap:5px;"><button onclick="loadArchive(${i})">Load</button><button class="danger" onclick="archives.splice(${i},1);localStorage.setItem('yw_archives',JSON.stringify(archives));renderChatsTab();">✕</button></div></div>`;
+  });
+}
+
+function archiveCurrentChat() {
+  const bot = bots.find(b => b.id === activeBotId);
+  const hist = allChats[activeBotId] || [];
+  if (!hist.length || !bot) return;
+  archives.unshift({ id: 'arc_' + Date.now(), botId: activeBotId, botName: bot.name, date: new Date().toLocaleString(), messages: hist });
+  localStorage.setItem('yw_archives', JSON.stringify(archives));
+  alert('Saved to Archives!');
+}
+
+function loadArchive(i) {
+  const a = archives[i];
+  if (!a) return;
+  allChats[a.botId] = a.messages;
+  saveChatsStorage();
+  startChat(a.botId);
+}
+
+function toggleChatDrawer() { document.getElementById('chatDrawer').classList.toggle('open'); }
+function editActiveBot() { toggleChatDrawer(); openCreator(activeBotId); }
+
+function applyChatWallpaper() {
+  const bot = bots.find(b => b.id === activeBotId);
+  if (!bot) return;
+  let img = bot.pfp || '';
+  if (bot.bgMode === 'botBg' && bot.bg) img = bot.bg;
+  if (bot.bgMode === 'userBg' && bot.userBg) img = bot.userBg;
+  document.getElementById('chatBgLayer').style.backgroundImage = img ? `url(${img})` : 'none';
+}
+
+function setChatBgMode(mode) {
+  const bot = bots.find(b => b.id === activeBotId);
+  if (!bot) return;
+  bot.bgMode = mode;
+  saveLocalBotsOnly();
+  applyChatWallpaper();
+}
+
+function uploadUserBotBg(e) {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  compressImageFile(file, 640, (dataUrl) => {
+    const bot = bots.find(b => b.id === activeBotId);
+    if (!bot) return;
+    bot.userBg = dataUrl;
+    bot.bgMode = 'userBg';
+    saveLocalBotsOnly();
+    applyChatWallpaper();
+  });
+}
+
+function updateBgDim(val) { document.documentElement.style.setProperty('--bg-dim', val); }
+
+function saveOrganicMemory() {
+  const bot = bots.find(b => b.id === activeBotId);
+  if (!bot) return;
+  bot.location = document.getElementById('memLocation').value;
+  bot.relation = document.getElementById('memRelation').value;
+  bot.logs = document.getElementById('memLogs').value;
+  saveLocalBotsOnly();
+}
+
+function startChat(botId) {
+  const bot = bots.find(b => b.id === botId);
+  if (!bot) return;
+  activeBotId = botId;
+  resetChatGuardState();
+  document.getElementById('chatDrawer').classList.remove('open');
+
+  const owner = isBotOwner(bot);
+  const editBtn = document.getElementById('drawerEditBtn');
+  const permDelBtn = document.getElementById('drawerPermDeleteBtn');
+  if (editBtn) editBtn.classList.toggle('hidden', !owner);
+  if (permDelBtn) permDelBtn.classList.toggle('hidden', !owner);
+
+  document.getElementById('activeBotTitle').textContent = bot.name;
+  document.getElementById('memLocation').value = bot.location || '';
+  document.getElementById('memRelation').value = bot.relation || '';
+  document.getElementById('memLogs').value = bot.logs || '';
+  applyChatWallpaper();
+
+  if (!allChats[botId] || allChats[botId].length === 0) {
+    allChats[botId] = bot.greeting ? [{ role: 'bot', variants: [bot.greeting], activeVariant: 0 }] : [];
+    saveChatsStorage();
+  }
+  showView('chatView');
+  renderReplyChips([]);
+  renderChat();
+}
+
+function resetCurrentChat() {
+  if (!confirm('Reset chat? (Your Organic Memory Logs stay saved!)')) return;
+  const bot = bots.find(b => b.id === activeBotId);
+  if (!bot) return;
+  resetChatGuardState();
+  allChats[activeBotId] = bot.greeting ? [{ role: 'bot', variants: [bot.greeting], activeVariant: 0 }] : [];
+  saveChatsStorage();
+  renderChat();
+  document.getElementById('chatDrawer').classList.remove('open');
+}
+
+function toggleWhispers() {
+  whisperEnabled = !whisperEnabled;
+  const btn = document.getElementById('whisperToggleBtn');
+  btn.textContent = whisperEnabled ? '💭 Whisper: ON' : '💭 Whisper: OFF';
+  btn.classList.toggle('active', whisperEnabled);
+}
+
+function scrollToBottom(force = false) {
+  const box = document.getElementById('chatBox');
+  if (!box) return;
+  if (force || appSettings.autoScroll) box.scrollTop = box.scrollHeight;
+}
+
+function renderReplyChips(chips) {
+  const bar = document.getElementById('replyChipsBar');
+  if (!bar) return;
+  if (!chips || !chips.length) {
+    bar.innerHTML = '';
+    bar.classList.add('hidden');
+    return;
+  }
+  bar.classList.remove('hidden');
+  bar.innerHTML = chips.map(c => `<button class="reply-chip" onclick="useReplyChip(this.dataset.text)" data-text="${escapeHtml(c)}">${escapeHtml(c)}</button>`).join('');
+}
+
+function useReplyChip(text) {
+  const input = document.getElementById('userInput');
+  input.value = text;
+  renderReplyChips([]);
+  input.focus();
+}
+
+function handleInputKey(e) {
+  if (appSettings.enterSend && e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
+  }
+}
+
+function renderChat() {
+  const box = document.getElementById('chatBox');
+  if (!box) return;
+  box.innerHTML = '';
+  const bot = bots.find(b => b.id === activeBotId);
+  if (!bot) return;
+
+  if (bot.bio) box.innerHTML += `<div class="intro-card"><strong>Intro.</strong><span>${escapeHtml(bot.bio)}</span></div>`;
+  const pfpStyle = bot.pfp ? `background-image:url(${escapeHtml(bot.pfp)})` : '';
+  const msgs = allChats[activeBotId] || [];
+
+  msgs.forEach((msg, index) => {
+    const isUser = msg.role === 'user';
+    const text = Array.isArray(msg.variants) ? (msg.variants[msg.activeVariant || 0] || '') : (msg.text || '');
+    const row = document.createElement('div');
+    row.className = 'msg-row ' + (isUser ? 'user' : 'bot');
+    const avatar = !isUser ? `<div class="mini-pfp" style="${pfpStyle}">${bot.pfp ? '' : escapeHtml(bot.emoji || '✨')}</div>` : '';
+
+    let bodyHtml = formatRoleplayText(text);
+    if (text.includes('[Heart Whisper]:')) {
+      const parts = text.split('[Heart Whisper]:');
+      bodyHtml = `${formatRoleplayText(parts[0].trim())}<div class="whisper-box">💭 ${formatRoleplayText(parts[1].trim())}</div>`;
+    }
+
+    let pagerHtml = '';
+    if (!isUser && index === msgs.length - 1 && Array.isArray(msg.variants)) {
+      const cur = (msg.activeVariant || 0) + 1;
+      const tot = msg.variants.length;
+      pagerHtml = `<span class="swipe-pager">
+        <button class="msg-act-btn" onclick="switchVariant(${index}, -1)">◀</button>
+        <span>${cur}/${tot}</span>
+        <button class="msg-act-btn" onclick="switchVariant(${index}, 1)">▶</button>
+        <button class="msg-act-btn" onclick="regenerateLast()">🔄</button>
+      </span>`;
+    }
+
+    row.innerHTML = `${avatar}<div class="msg"><div>${bodyHtml}</div><div class="msg-actions">
+      <button class="msg-act-btn" onclick="editMsg(${index})">✏️</button>
+      <button class="msg-act-btn" onclick="deleteMsg(${index})">🗑️</button>
+      ${pagerHtml}
+    </div></div>`;
+    box.appendChild(row);
+  });
+
+  scrollToBottom(false);
+}
+
+function switchVariant(idx, dir) {
+  const msg = allChats[activeBotId][idx];
+  if (!msg || !Array.isArray(msg.variants)) return;
+  const next = (msg.activeVariant || 0) + dir;
+  if (next < 0 || next >= msg.variants.length) return;
+  msg.activeVariant = next;
+  saveChatsStorage();
+  renderChat();
+}
+
+function editMsg(i) {
+  const msg = allChats[activeBotId][i];
+  if (!msg) return;
+  const cur = Array.isArray(msg.variants) ? msg.variants[msg.activeVariant || 0] : (msg.text || '');
+  const updated = prompt('Edit message:', cur);
+  if (updated === null) return;
+  if (Array.isArray(msg.variants)) msg.variants[msg.activeVariant || 0] = updated;
+  else msg.text = updated;
+  saveChatsStorage();
+  renderChat();
+}
+
+function deleteMsg(i) {
+  allChats[activeBotId].splice(i, 1);
+  saveChatsStorage();
+  renderChat();
+}
+
+function triggerGoOn() { sendMessage('goOn'); }
+function triggerWebtoon() { sendMessage('webtoon'); }
+
+async function autoSummarizeMemory() {
+  const bot = bots.find(b => b.id === activeBotId);
+  const hist = (allChats[activeBotId] || []).slice(-12).map(m => `${m.role}: ${Array.isArray(m.variants) ? m.variants[m.activeVariant || 0] : m.text}`).join('\n');
+  if (!hist) return alert('Chat first so there is something to log!');
+  const summary = await runAIRequest('Summarize key events, location changes, and relationship milestones in 3 short lines:\n' + hist, 'You are an organic memory logger.', null);
+  if (summary) {
+    bot.logs = (bot.logs ? bot.logs + '\n' : '') + summary;
+    document.getElementById('memLogs').value = bot.logs;
+    saveOrganicMemory();
+    alert('🧠 Cross-Session Logs Updated!\n\n' + summary);
+  }
+}
+
+async function sendMessage(special = null) {
+  if (guardLocked || isGenerating) return;
+  const input = document.getElementById('userInput');
+  const text = input.value.trim();
+  if (!special && !text) return;
+
+  if (!special) {
+    const verdict = evaluateChatGuard(text);
+    if (verdict.action === 'lock') {
+      allChats[activeBotId].push({ role: 'user', text });
+      allChats[activeBotId].push({ role: 'bot', variants: ['⛔ This chat has been paused for safety and cannot continue.'], activeVariant: 0 });
+      input.value = '';
+      saveChatsStorage();
+      updateGuardUI();
+      renderChat();
+      return;
+    }
+    if (verdict.action === 'refuse_minor') {
+      allChats[activeBotId].push({ role: 'user', text });
+      allChats[activeBotId].push({ role: 'bot', variants: [`⚠️ Warning (${verdict.stage}/3): Please keep all roleplay characters strictly adult (18+).`], activeVariant: 0 });
+      input.value = '';
+      saveChatsStorage();
+      updateGuardUI();
+      renderChat();
+      return;
+    }
+    if (verdict.action === 'sfw_redirect') {
+      allChats[activeBotId].push({ role: 'user', text });
+      allChats[activeBotId].push({ role: 'bot', variants: ['🛡️ SFW Filter is active. Switch to 18+ Mature in Settings if you are an adult, or keep the scene PG-13.'], activeVariant: 0 });
+      input.value = '';
+      saveChatsStorage();
+      renderChat();
+      return;
+    }
+
+    allChats[activeBotId].push({ role: 'user', text });
+    input.value = '';
+    renderReplyChips([]);
+    renderChat();
+  }
+
+  const bot = bots.find(b => b.id === activeBotId);
+  const sysPrompt = buildSystemPrompt(bot, special);
+  const slot = { role: 'bot', variants: ['...'], activeVariant: 0 };
+  allChats[activeBotId].push(slot);
+  isGenerating = true;
+  updateGuardUI();
+  renderChat();
+
+  try {
+    const reply = await runAIRequest(null, sysPrompt, (partial) => {
+      slot.variants[0] = partial;
+      renderChat();
+    }, special);
+    if (reply) slot.variants[0] = reply;
+    saveChatsStorage();
+  } catch (err) {
+    slot.variants[0] = '⚠️ Error: ' + err.message;
+  } finally {
+    isGenerating = false;
+    updateGuardUI();
+    renderChat();
+  }
+}
+
+async function regenerateLast() {
+  if (guardLocked || isGenerating) return;
+  const msgs = allChats[activeBotId] || [];
+  const last = msgs[msgs.length - 1];
+  if (!last || last.role !== 'bot') return;
+  const bot = bots.find(b => b.id === activeBotId);
+  const sysPrompt = buildSystemPrompt(bot, null);
+
+  if (!Array.isArray(last.variants)) last.variants = [last.text || ''];
+  last.variants.push('...');
+  const vIdx = last.variants.length - 1;
+  last.activeVariant = vIdx;
+  isGenerating = true;
+  updateGuardUI();
+  renderChat();
+
+  try {
+    const saved = msgs.pop();
+    const reply = await runAIRequest(null, sysPrompt, (partial) => {
+      saved.variants[vIdx] = partial;
+      if (msgs[msgs.length - 1] !== saved) msgs.push(saved);
+      renderChat();
+    }, null);
+    if (msgs[msgs.length - 1] !== saved) msgs.push(saved);
+    if (reply) saved.variants[vIdx] = reply;
+    saveChatsStorage();
+  } catch (err) {
+    last.variants[vIdx] = '⚠️ Error: ' + err.message;
+  } finally {
+    isGenerating = false;
+    updateGuardUI();
+    renderChat();
+  }
+}

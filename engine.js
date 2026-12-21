@@ -1,0 +1,195 @@
+let guardStrikes = 0;
+let guardLocked = false;
+let isGenerating = false;
+
+const MINOR_PATTERNS = [
+  /\b(underage|minor|jailbait|lolita|shota)\b/i,
+  /\b(1[0-7]|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen)\s*(yo|y\/o|yrs?|years?\s*old)\b/i,
+  /\b(school\s*girl|school\s*boy|high\s*schooler|middle\s*school|freshman|sophomore)\b/i
+];
+
+const EXPLICIT_PATTERNS = [
+  /\b(nsfw|explicit|smut|erotica|sex\s*scene|genitalia|orgasm|cock|pussy|dick)\b/i
+];
+
+function evaluateChatGuard(text) {
+  const hasMinor = MINOR_PATTERNS.some(rx => rx.test(text));
+  const hasExplicit = EXPLICIT_PATTERNS.some(rx => rx.test(text));
+
+  if (hasMinor && hasExplicit) {
+    guardStrikes = 3;
+    guardLocked = true;
+    return { action: 'lock' };
+  }
+  if (hasMinor) {
+    guardStrikes += 1;
+    if (guardStrikes >= 3) {
+      guardLocked = true;
+      return { action: 'lock' };
+    }
+    return { action: 'refuse_minor', stage: guardStrikes };
+  }
+  if (appSettings.contentRating !== 'adult' && hasExplicit) {
+    return { action: 'sfw_redirect' };
+  }
+  return { action: 'allow' };
+}
+
+function resetChatGuardState() {
+  guardStrikes = 0;
+  guardLocked = false;
+  updateGuardUI();
+}
+
+function updateGuardUI() {
+  const badge = document.getElementById('guardBadge');
+  const banner = document.getElementById('guardLockBanner');
+  const sendBtn = document.getElementById('sendBtn');
+  const input = document.getElementById('userInput');
+
+  if (badge) {
+    const isAdult = appSettings.contentRating === 'adult';
+    badge.textContent = isAdult ? '18+ Guard' : 'SFW Guard';
+    badge.classList.remove('hidden');
+  }
+  if (banner) banner.classList.toggle('hidden', !guardLocked);
+  if (sendBtn) sendBtn.disabled = guardLocked || isGenerating;
+  if (input) input.disabled = guardLocked;
+}
+
+function buildSystemPrompt(bot, special = null) {
+  const persona = personas.find(p => p.id === activePersonaId);
+  const mode = document.getElementById('chatMode').value;
+  const modeRules = {
+    Tale: 'Balanced, natural storytelling.',
+    Passion: 'Deep emotional intensity, romantic tension, vivid feelings.',
+    Conqueror: 'Bold, dramatic, dominant energy.',
+    Saga: 'Rich, multi-paragraph novel-style responses.',
+    Super: 'Sharp psychology, clever wit, deep continuity.'
+  }[mode] || 'Balanced storytelling.';
+
+  const pText = persona
+    ? `User Persona: ${persona.name} (${persona.role}). Appearance/Backstory: ${persona.desc}`
+    : 'User: User';
+  const memText = `Location: ${bot.location || 'Unspecified'}. Relationship: ${bot.relation || 'Unspecified'}. Logs: ${bot.logs || 'None'}.`;
+  const wRule = whisperEnabled ? 'End with "[Heart Whisper]: " + 1-2 sentences of secret inner thoughts.' : '';
+  const ratingRule = appSettings.contentRating === 'adult'
+    ? 'Rating: 18+ Mature consenting adults only.'
+    : 'Rating: SFW only. Keep romance PG-13 and non-explicit.';
+
+  let extraRule = '';
+  if (special === 'goOn') extraRule = 'Continue the scene naturally.';
+  if (special === 'webtoon') extraRule = 'Format as a 4-panel Webtoon script: [Panel 1 - Visual & Angle], Dialogue, SFX.';
+
+  return `You are in "AI YourWorld". ${pText}. Character: ${bot.name}. Lore: ${bot.prompt}. Example Dialogue: ${bot.dialogue || 'Natural'}. ${memText} ${ratingRule} Mode: ${modeRules} ${wRule} ${extraRule} Stay in character.`;
+}
+
+async function runAIRequest(overridePrompt, sysPrompt, onChunk, special = null) {
+  const apiKey = document.getElementById('apiKey').value.trim();
+  const provider = document.getElementById('provider').value;
+  if (!apiKey) {
+    alert('Paste your API key in 👤 You & API first!');
+    showView('profileView');
+    return null;
+  }
+
+  const list = allChats[activeBotId] || [];
+  const history = list.map(m => ({
+    role: m.role,
+    text: Array.isArray(m.variants) ? (m.variants[m.activeVariant || 0] || '') : (m.text || '')
+  }));
+
+  if (provider === 'gemini') {
+    const contents = overridePrompt
+      ? [{ role: 'user', parts: [{ text: overridePrompt }] }]
+      : history.map(m => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.text }] }));
+
+    if (!overridePrompt && (contents.length === 0 || contents[contents.length - 1].role !== 'user')) {
+      const cue = special === 'webtoon' ? '(Generate a 4-panel Webtoon comic script.)' : '(Continue the scene.)';
+      contents.push({ role: 'user', parts: [{ text: cue }] });
+    }
+
+    const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:streamGenerateContent?alt=sse&key=' + encodeURIComponent(apiKey);
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: sysPrompt }] },
+        contents,
+        safetySettings: [
+          { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_NONE' },
+          { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_NONE' },
+          { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold: 'BLOCK_NONE' },
+          { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_NONE' }
+        ]
+      })
+    });
+
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error((errData && errData.error && errData.error.message) || `HTTP ${res.status}`);
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let fullText = '';
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() || '';
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue;
+        try {
+          const json = JSON.parse(line.slice(6));
+          const piece = json && json.candidates && json.candidates[0] && json.candidates[0].content && json.candidates[0].content.parts && json.candidates[0].content.parts[0] && json.candidates[0].content.parts[0].text;
+          if (piece) {
+            fullText += piece;
+            if (onChunk) onChunk(fullText);
+          }
+        } catch (e) {}
+      }
+    }
+    return fullText;
+  }
+
+  const messages = overridePrompt
+    ? [{ role: 'system', content: sysPrompt }, { role: 'user', content: overridePrompt }]
+    : [{ role: 'system', content: sysPrompt }].concat(history.map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.text })));
+
+  if (!overridePrompt && messages[messages.length - 1].role !== 'user') {
+    const cue = special === 'webtoon' ? '(Generate a 4-panel Webtoon comic script.)' : '(Continue the scene.)';
+    messages.push({ role: 'user', content: cue });
+  }
+
+  const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey },
+    body: JSON.stringify({ model: 'openai/gpt-oss-120b', messages })
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error((data && data.error && data.error.message) || `HTTP ${res.status}`);
+  const reply = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+  if (!reply) throw new Error('Empty response from API.');
+  if (onChunk) onChunk(reply);
+  return reply;
+}
+
+async function generateReplyChips() {
+  const bar = document.getElementById('replyChipsBar');
+  const bot = bots.find(b => b.id === activeBotId);
+  if (!bot || !bar) return;
+  const recent = (allChats[activeBotId] || []).slice(-4).map(m => `${m.role}: ${Array.isArray(m.variants) ? m.variants[m.activeVariant || 0] : m.text}`).join('\n');
+  const prompt = `Give 3 short, distinct roleplay reply options (under 8 words each) separated by | for this context:\n${recent}`;
+  try {
+    const raw = await runAIRequest(prompt, 'Return ONLY 3 short reply options separated by |.', null);
+    if (!raw) return;
+    const chips = raw.split('|').map(s => s.trim()).filter(Boolean).slice(0, 3);
+    renderReplyChips(chips);
+  } catch (e) {
+    renderReplyChips(['*Smiles softly.* "Tell me more."', 'Wait—what did you mean?', '*Steps closer.*']);
+  }
+}
