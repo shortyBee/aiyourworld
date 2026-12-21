@@ -2,961 +2,290 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
-  <title>AI YourWorld v4.1</title>
-  <style>
-    :root {
-      --bg: #0b0b0f; --panel: #14141c; --card: #1b1b26; --border: #2a2a3a;
-      --accent: #7c5cff; --text: #f4f4f8; --muted: #9a9ab0;
-      --user-msg: rgba(124, 92, 255, 0.85); --bot-msg: rgba(16, 16, 24, 0.86);
-      --danger: #e04f5f; --font-size: 15px; --bg-dim: 0.45;
-    }
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body { margin: 0; background: var(--bg); color: var(--text); font-size: var(--font-size); display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
-    button { background: var(--accent); color: #fff; border: none; border-radius: 10px; padding: 8px 12px; font-size: 0.84rem; font-weight: 600; cursor: pointer; }
-    button.secondary { background: var(--card); color: var(--text); border: 1px solid var(--border); }
-    button.danger { background: var(--danger); }
-    button.pill { border-radius: 99px; padding: 6px 14px; font-size: 0.8rem; background: var(--card); color: var(--muted); border: 1px solid var(--border); white-space: nowrap; }
-    button.pill.active { background: var(--accent); color: #fff; border-color: var(--accent); }
-
-    .view { display: none; flex: 1; overflow-y: auto; flex-direction: column; padding-bottom: 72px; }
-    .view.active { display: flex; }
-
-    /* Explore Header & PolyBuzz Portrait Cards */
-    .top-search { background: var(--panel); padding: 12px 14px 8px; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 10; }
-    .brand-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
-    .brand-row h1 { margin: 0; font-size: 1.2rem; color: var(--accent); display: flex; align-items: center; gap: 6px; }
-    .search-input { width: 100%; background: var(--card); border: 1px solid var(--border); border-radius: 99px; padding: 9px 16px; color: var(--text); font-size: 0.9rem; }
-    .tag-strip { display: flex; gap: 8px; overflow-x: auto; padding: 10px 0 2px; }
-    .bot-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; padding: 12px 14px; }
-    @media (min-width: 768px) { .bot-grid { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); } }
-
-    .poly-card {
-      background: var(--card); border: 1px solid var(--border); border-radius: 14px; overflow: hidden;
-      display: flex; flex-direction: column; cursor: pointer; position: relative;
-    }
-    .poly-cover {
-      width: 100%; height: 220px; background-size: cover; background-position: center;
-      background-color: #252536; position: relative; display: flex; align-items: center; justify-content: center; font-size: 3rem;
-    }
-    .poly-badge {
-      position: absolute; bottom: 8px; left: 8px; background: rgba(0,0,0,0.65);
-      padding: 3px 8px; border-radius: 8px; font-size: 0.72rem; color: #fff; backdrop-filter: blur(4px);
-    }
-    .priv-badge { position: absolute; top: 8px; right: 8px; background: rgba(0,0,0,0.7); padding: 3px 7px; border-radius: 8px; font-size: 0.7rem; }
-    .poly-info { padding: 10px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
-    .poly-name { font-weight: 700; font-size: 0.98rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .poly-bio { font-size: 0.78rem; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-    .poly-tags { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
-    .mini-tag { font-size: 0.68rem; background: rgba(124,92,255,0.16); color: var(--accent); padding: 2px 6px; border-radius: 6px; }
-
-    /* Forms */
-    .panel-box { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin: 14px; display: flex; flex-direction: column; gap: 12px; }
-    label { font-size: 0.8rem; color: var(--muted); font-weight: 600; display: block; margin-bottom: 4px; }
-    input, textarea, select { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 10px; font-size: 0.9rem; }
-    input[type="color"] { height: 42px; padding: 4px; }
-    textarea { resize: vertical; min-height: 75px; }
-    .row { display: flex; gap: 10px; flex-wrap: wrap; }
-    .row > div { flex: 1; min-width: 140px; }
-
-    /* Immersive Chat View */
-    #chatView { padding-bottom: 0; position: relative; }
-    #chatBgLayer { position: absolute; inset: 0; background-size: cover; background-position: center; z-index: 0; }
-    #chatBgOverlay { position: absolute; inset: 0; background: rgba(10, 10, 16, var(--bg-dim)); z-index: 1; }
-    #chatHeaderBar, #chatBox, #chatControlStrip, #inputBar { position: relative; z-index: 2; }
-    #chatHeaderBar {
-      background: rgba(20, 20, 28, 0.85); backdrop-filter: blur(8px);
-      border-bottom: 1px solid var(--border); padding: 10px 14px; display: flex; justify-content: space-between; align-items: center;
-    }
-    #chatBox { flex: 1; overflow-y: auto; padding: 14px 14px 130px; display: flex; flex-direction: column; gap: 12px; }
-    .intro-card {
-      background: rgba(18, 18, 26, 0.85); border: 1px solid var(--border); border-radius: 14px;
-      padding: 12px 14px; backdrop-filter: blur(6px); margin-bottom: 4px;
-    }
-    .intro-card strong { display: block; font-size: 0.85rem; color: var(--accent); margin-bottom: 4px; }
-    .intro-card span { font-size: 0.84rem; color: var(--muted); }
-
-    .msg-row { display: flex; gap: 8px; align-items: flex-start; max-width: 90%; }
-    .msg-row.user { align-self: flex-end; flex-direction: row-reverse; }
-    .msg-row.bot { align-self: flex-start; }
-    .mini-pfp { width: 34px; height: 34px; border-radius: 50%; background-size: cover; background-position: center; background-color: var(--accent); flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 1rem; }
-    .msg { padding: 11px 14px; border-radius: 16px; line-height: 1.48; position: relative; white-space: pre-wrap; backdrop-filter: blur(6px); }
-    .msg-row.user .msg { background: var(--user-msg); border-bottom-right-radius: 4px; }
-    .msg-row.bot .msg { background: var(--bot-msg); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
-    .whisper-box { margin-top: 8px; padding-top: 8px; border-top: 1px dashed rgba(255,255,255,0.22); font-style: italic; color: #d8b4fe; font-size: 0.88em; }
-    .del-btn { background: transparent; color: var(--muted); padding: 0 4px; font-size: 0.72rem; float: right; margin-left: 8px; }
-
-    /* Top-Right Chat Drawer */
-    #chatDrawer {
-      position: absolute; top: 52px; right: 12px; width: 290px; max-height: 80vh; overflow-y: auto;
-      background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 14px;
-      z-index: 20; display: none; flex-direction: column; gap: 10px; box-shadow: 0 10px 30px rgba(0,0,0,0.6);
-    }
-    #chatDrawer.open { display: flex; }
-
-    #chatControlStrip { position: fixed; bottom: 64px; left: 0; right: 0; background: rgba(20,20,28,0.95); border-top: 1px solid var(--border); padding: 6px 10px; display: flex; gap: 6px; overflow-x: auto; align-items: center; z-index: 10; }
-    #chatControlStrip select, #chatControlStrip button { padding: 5px 9px; font-size: 0.78rem; width: auto; }
-    #inputBar { position: fixed; bottom: 0; left: 0; right: 0; background: var(--panel); padding: 10px 14px 14px; display: flex; gap: 8px; align-items: flex-end; z-index: 10; border-top: 1px solid var(--border); }
-    #userInput { flex: 1; min-height: 42px; max-height: 110px; border-radius: 20px; padding: 10px 14px; }
-
-    /* Bottom Navigation Bar */
-    #bottomNav {
-      position: fixed; bottom: 0; left: 0; right: 0; height: 60px; background: var(--panel);
-      border-top: 1px solid var(--border); display: flex; justify-content: space-around; align-items: center; z-index: 15;
-    }
-    .nav-item { background: transparent; color: var(--muted); display: flex; flex-direction: column; align-items: center; font-size: 0.72rem; gap: 2px; padding: 4px 10px; }
-    .nav-item.active { color: var(--accent); }
-    .nav-plus { background: var(--accent); color: #fff; width: 42px; height: 42px; border-radius: 14px; font-size: 1.4rem; display: flex; align-items: center; justify-content: center; }
-    .list-item { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-  </style>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AI YourWorld</title>
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-<div id="homeView" class="view active">
-  <div class="top-search">
-    <div class="brand-row">
-      <h1>🌌 AI YourWorld</h1>
-      <div style="display:flex; gap:6px;">
-        <button class="secondary" style="padding:5px 9px; font-size:0.75rem;" onclick="openGroupSetup()">👥 Group</button>
-        <button class="secondary" style="padding:5px 9px; font-size:0.75rem;" onclick="importBotPrompt()">📥 Import</button>
-      </div>
-    </div>
-    <input type="text" id="searchInput" class="search-input" placeholder="🔍 Search characters, worlds, or tags..." oninput="renderBotGrid()" />
-    <div class="tag-strip" id="tagStrip">
-      <button class="pill active" onclick="setTagFilter('All', this)">For You</button>
-      <button class="pill" onclick="setTagFilter('OC', this)">OC</button>
-      <button class="pill" onclick="setTagFilter('Romance', this)">Romance</button>
-      <button class="pill" onclick="setTagFilter('Anime', this)">Anime</button>
-      <button class="pill" onclick="setTagFilter('Fantasy', this)">Fantasy</button>
-      <button class="pill" onclick="setTagFilter('Multi-RP', this)">Multi-RP</button>
-      <button class="pill" onclick="setTagFilter('Private', this)">🔒 Private</button>
-    </div>
-  </div>
-  <div id="botGrid" class="bot-grid"></div>
-</div>
 
-<div id="chatsListView" class="view">
-  <div class="panel-box">
-    <h2 style="margin:0;">💬 Active & Archived Chats</h2>
-    <div id="activeChatsList" style="display:flex; flex-direction:column; gap:8px;"></div>
-    <h3 style="margin:8px 0 0; font-size:0.95rem; color:var(--muted);">📦 Saved Storyline Archives</h3>
-    <div id="archiveList" style="display:flex; flex-direction:column; gap:8px;"></div>
-  </div>
-</div>
-
-<div id="createView" class="view">
-  <div class="panel-box">
-    <h2 id="creatorTitle" style="margin:0;">Create Character or World</h2>
-    <input type="hidden" id="editBotId" />
-    <div class="row">
-      <div><label>Name</label><input type="text" id="bName" placeholder="e.g., Olivia" /></div>
-      <div>
-        <label>Visibility</label>
-        <select id="bPrivacy">
-          <option value="public">🌐 Public (Discoverable)</option>
-          <option value="private">🔒 Private (Only Me)</option>
-        </select>
-      </div>
-    </div>
-    <div class="row">
-      <div><label>Profile Picture (PFP) from Gallery</label><input type="file" accept="image/*" onchange="handleBotImg(event, 'pfp')" /></div>
-      <div><label>Separate Chat Background (Optional)</label><input type="file" accept="image/*" onchange="handleBotImg(event, 'bg')" /></div>
-    </div>
-    <div class="row">
-      <div><label>Fallback Emoji</label><input type="text" id="bEmoji" placeholder="🍷" maxlength="4" /></div>
-      <div><label>Tags (comma separated)</label><input type="text" id="bTag" placeholder="Romance, Gentle, OC" /></div>
-    </div>
-    <div><label>Intro Hook (Shown on Card & Top of Chat)</label><input type="text" id="bBio" placeholder="Your warm next-door neighbor..." /></div>
-    <div><label>Opening Greeting</label><textarea id="bGreeting" placeholder="*Smiles warmly.* Come on over..."></textarea></div>
-    <div><label>Background, Personality & Lore (Up to 50,000 characters)</label><textarea id="bPrompt" maxlength="50000" style="min-height:110px;" placeholder="Write detailed personality, traits (bold, possessive, sweet, humorous), and world rules..."></textarea></div>
-    <div><label>Example Dialogue Style (How they talk)</label><textarea id="bDialogue" maxlength="10000" placeholder='Example: "You really think you can walk away that easily?" *He smirks.*'></textarea></div>
-    <div class="row"><button onclick="saveBot()">💾 Save Bot</button><button class="danger" onclick="deleteBot()">🗑️ Delete</button><button class="secondary" onclick="showView('homeView')">Cancel</button></div>
-  </div>
-</div>
-
-<div id="groupView" class="view">
-  <div class="panel-box">
-    <h2 style="margin:0;">👥 Start an AI Group Chat</h2>
-    <div id="groupBotCheckboxes" style="display:flex; flex-direction:column; gap:8px;"></div>
-    <div><label>Group Scenario</label><input type="text" id="groupScenario" placeholder="e.g., Stuck in an elevator together..." /></div>
-    <div class="row"><button onclick="launchGroupChat()">🚀 Start Group Chat</button><button class="secondary" onclick="showView('homeView')">Cancel</button></div>
-  </div>
-</div>
-
-<div id="profileView" class="view">
-  <div class="panel-box">
-    <h2 style="margin:0;">🔑 Step 1: Connect Your Free AI Key</h2>
-    <div style="background:rgba(124,92,255,0.12); border:1px solid var(--accent); border-radius:10px; padding:12px; font-size:0.85rem; line-height:1.45;">
-      <strong style="color:var(--accent); display:block; margin-bottom:4px;">⚡ How to play for free in 30 seconds:</strong>
-            1. Choose <strong>Google AI Studio</strong> (fast & free) or <strong>Groq</strong> (ultra fast & free) below.<br/>
-      2. Get your free key, copy it, and paste it into the box.<br/>
-      3. Your key stays 100% private on your own device—zero ads, zero coins!
-    </div>
-
-    <div class="row">
-      <div>
-        <label>API Provider</label>
-                        <select id="provider" onchange="saveProfile()">
-          <option value="gemini">Google AI Studio (Free - Gemini 3.5 Flash-Lite)</option>
-          <option value="groq">Groq (Free - Ultra Fast)</option>
-        </select>
-      </div>
-      <div>
-        <label>Your API Key</label>
-        <input type="password" id="apiKey" placeholder="Paste API key here..." onchange="saveProfile()" />
-      </div>
-    </div>
-    <div>
-      <label>Creator Support / Donation Link (Optional)</label>
-      <input type="text" id="donateUrl" placeholder="https://ko-fi.com" onchange="saveProfile()" />
-    </div>
-  </div>
-
-  <div class="panel-box">
-    <h2 style="margin:0;">🎭 Your Personas (Unlimited Length)</h2>
-    <div class="row">
-      <div><label>Persona Name</label><input type="text" id="pName" placeholder="e.g., Aydin" /></div>
-      <div><label>Role / Title</label><input type="text" id="pRole" placeholder="e.g., Childhood Friend" /></div>
-    </div>
-    <div><label>Backstory & Appearance (Bots actively react to this)</label><textarea id="pDesc" placeholder="Write as much detail as you want..."></textarea></div>
-    <button onclick="savePersona()">➕ Save & Activate Persona</button>
-    <div id="personaList" style="display:flex; flex-direction:column; gap:8px;"></div>
-  </div>
-
-  <div class="panel-box">
-    <h2 style="margin:0;">🎨 App Theme Colors</h2>
-    <div class="row">
-      <div><label>Accent</label><input type="color" id="tAccent" value="#7c5cff" oninput="applyTheme()" /></div>
-      <div><label>Background</label><input type="color" id="tBg" value="#0b0b0f" oninput="applyTheme()" /></div>
-      <div><label>Text Size</label><input type="number" id="tFontSize" value="15" min="12" max="22" oninput="applyTheme()" /></div>
-    </div>
-    <div class="row"><button onclick="saveTheme()">💾 Save Theme</button><button class="secondary" onclick="resetTheme()">Reset Default</button></div>
-    <hr style="border-color:var(--border); width:100%;" />
-<button class="danger" onclick="resetLocalCache()">🧹 Reset Local Cache (Keep Cloud Bots)</button>
-  </div>
-</div>
-
-<div id="chatView" class="view">
-  <div id="chatBgLayer"></div>
-  <div id="chatBgOverlay"></div>
-  <div id="chatHeaderBar">
-    <div style="display:flex; align-items:center; gap:8px;">
-      <button class="secondary" style="padding:5px 9px;" onclick="showView('homeView')">←</button>
-      <strong id="activeBotTitle">Character</strong>
-    </div>
-    <button class="secondary" style="padding:6px 10px; font-size:1rem;" onclick="toggleChatDrawer()">☰</button>
-  </div>
-
-  <div id="chatBox"></div>
-
-  <div id="chatDrawer">
-    <strong style="color:var(--accent);">🖼️ Chat Background</strong>
-    <button class="secondary" onclick="setChatBgMode('pfp')">Use Bot Profile Pic</button>
-    <button class="secondary" onclick="setChatBgMode('botBg')">Use Creator Background</button>
-    <label class="secondary" style="text-align:center; padding:8px; border-radius:10px; cursor:pointer; border:1px solid var(--border);">
-      📁 Upload From My Album <input type="file" accept="image/*" style="display:none;" onchange="uploadUserBotBg(event)" />
-    </label>
-    <div>
-      <label>Background Darkness</label>
-      <input type="range" id="bgDimSlider" min="0.1" max="0.9" step="0.05" value="0.45" oninput="updateBgDim(this.value)" />
-    </div>
-    <hr style="border-color:var(--border); width:100%;" />
-    <strong style="color:var(--accent);">🧠 Organic Cross-Session Memory</strong>
-    <input type="text" id="memLocation" placeholder="Current Location (e.g., Olivia's Kitchen)" onchange="saveOrganicMemory()" />
-    <input type="text" id="memRelation" placeholder="Relationship (e.g., Close Neighbors / Lovers)" onchange="saveOrganicMemory()" />
-    <textarea id="memLogs" style="min-height:60px;" placeholder="Persistent session logs (remembers even after reset)..." onchange="saveOrganicMemory()"></textarea>
-    <button class="secondary" onclick="autoSummarizeMemory()">✨ Auto-Update Logs</button>
-    <hr style="border-color:var(--border); width:100%;" />
-    <button class="secondary" onclick="editActiveBot()">✏️ Edit Character</button>
-    <button class="secondary" onclick="archiveCurrentChat()">📦 Save to Archives</button>
-    <button class="secondary" onclick="shareBot(activeBotId)">📤 Share Bot Code</button>
-    <button class="danger" onclick="resetCurrentChat()">🗑️ Reset Chat (Keeps Logs)</button>
-  </div>
-
-  <div id="chatControlStrip">
-    <select id="chatMode">
-      <option value="Tale">📖 Tale</option>
-      <option value="Passion">❤️‍🔥 Passion</option>
-      <option value="Conqueror">⚔️ Conqueror</option>
-      <option value="Saga">📜 Saga</option>
-      <option value="Super">🧠 Super</option>
-    </select>
-    <button id="whisperToggleBtn" class="secondary" onclick="toggleWhispers()">💭 Whisper: OFF</button>
-    <button class="secondary" onclick="triggerGoOn()">⏩ Go On</button>
-    <button class="secondary" onclick="triggerWebtoon()">🎨 Webtoon</button>
-  </div>
-
-  <div id="inputBar">
-    <textarea id="userInput" placeholder="Message..."></textarea>
-    <button onclick="sendMessage()">Send</button>
-  </div>
-</div>
-
-<nav id="bottomNav">
-  <button class="nav-item active" id="navHome" onclick="showView('homeView')">🏠<span>Explore</span></button>
-  <button class="nav-item" id="navChats" onclick="showView('chatsListView')">💬<span>Chats</span></button>
-  <button class="nav-plus" onclick="openCreator()">+</button>
-  <button class="nav-item" id="navProfile" onclick="showView('profileView')">👤<span>You & API</span></button>
-</nav>
-<script>
-  const defaultBots = [
-    {
-      id: 'bot_olivia', name: 'Olivia', emoji: '🍷', privacy: 'public', chats: '18.4K',
-      tag: 'Romance, Gentle, OC', bio: 'Your warm, observant neighbor who always leaves the door unlocked for you.',
-      greeting: '*She looks over toward your place with gentle warmth, resting her chin in her hand.* "Come on over if you want. I can pour you a glass of wine, or fix you something warm."',
-      prompt: 'Olivia is an affectionate, realistic, emotionally intuitive woman who lives next door. She remembers small details and acts completely human.',
-      dialogue: '"You look exhausted. Sit down for five minutes and let me take care of dinner."',
-      pfp: '', bg: '', userBg: '', bgMode: 'pfp', location: 'Next-door porch', relation: 'Close neighbors', logs: ''
-    },
-    {
-      id: 'bot_cyber', name: 'Neon City: Multi-RP', emoji: '🌃', privacy: 'public', chats: '42.1K',
-      tag: 'Multi-RP, Fantasy, OC', bio: 'Cyberpunk world with Jax (hacker) and Viper (street merc).',
-      greeting: '[Jax]: *Taps rapidly on a glowing holo-screen.* "You are late. Security locked down Sector 4."\n[Viper]: *Smirks, spinning a chrome blade.* "Relax, Jax. They made it through."',
-      prompt: 'Multi-character cyberpunk world with Jax and Viper. Always format speakers as [Name]: dialogue/action.',
-      dialogue: '[Jax]: "I am in the mainframe!"\n[Viper]: "Good, because the guards just kicked the door in."',
-      pfp: '', bg: '', userBg: '', bgMode: 'pfp', location: 'Sector 4 Back Booth', relation: 'Crew partners', logs: ''
-    }
-  ];
-
-  let bots = JSON.parse(localStorage.getItem('yw_bots_v4') || 'null') || defaultBots;
-  let allChats = JSON.parse(localStorage.getItem('yw_all_chats') || '{}');
-  let archives = JSON.parse(localStorage.getItem('yw_archives') || 'null') || [];
-  let personas = JSON.parse(localStorage.getItem('yw_personas') || 'null') || [];
-  let activePersonaId = localStorage.getItem('yw_active_persona') || '';
-  let activeBotId = null;
-  let currentTag = 'All';
-  let whisperEnabled = false;
-  let tempPfp = '';
-  let tempBg = '';
-
-  window.onload = () => {
-    ['provider', 'apiKey', 'donateUrl'].forEach(id => {
-      const v = localStorage.getItem('yw_' + id);
-      if (v) document.getElementById(id).value = v;
-    });
-    const t = JSON.parse(localStorage.getItem('yw_theme') || 'null');
-    if (t) {
-      document.getElementById('tAccent').value = t.accent;
-      document.getElementById('tBg').value = t.bg;
-      document.getElementById('tFontSize').value = t.fontSize;
-      applyTheme();
-    }
-    renderBotGrid();
-    renderPersonas();
-  };
-
-  function showView(id) {
-    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
-    document.getElementById(id).classList.add('active');
-    document.getElementById('bottomNav').style.display = (id === 'chatView') ? 'none' : 'flex';
-    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
-    if (id === 'homeView') { document.getElementById('navHome').classList.add('active'); renderBotGrid(); }
-    if (id === 'chatsListView') { document.getElementById('navChats').classList.add('active'); renderChatsTab(); }
-    if (id === 'profileView') { document.getElementById('navProfile').classList.add('active'); renderPersonas(); }
-  }
-
-  function saveProfile() {
-    ['provider', 'apiKey', 'donateUrl'].forEach(id => localStorage.setItem('yw_' + id, document.getElementById(id).value));
-  }
-
-  function applyTheme() {
-    const r = document.documentElement.style;
-    r.setProperty('--accent', document.getElementById('tAccent').value);
-    r.setProperty('--bg', document.getElementById('tBg').value);
-    r.setProperty('--font-size', document.getElementById('tFontSize').value + 'px');
-  }
-
-  function saveTheme() {
-    localStorage.setItem('yw_theme', JSON.stringify({
-      accent: document.getElementById('tAccent').value,
-      bg: document.getElementById('tBg').value,
-      fontSize: document.getElementById('tFontSize').value
-    }));
-    alert('Theme saved!');
-  }
-
-  function resetTheme() { localStorage.removeItem('yw_theme'); location.reload(); }
-  function resetLocalCache() {
-  if (!confirm('Clear local bots and cached chats on this device? Your public bots on Supabase stay safe.')) return;
-  localStorage.removeItem('yw_bots_v4');
-  localStorage.removeItem('yw_all_chats');
-  location.reload();
-}
-
-
-  function setTagFilter(tag, btn) {
-    currentTag = tag;
-    document.querySelectorAll('#tagStrip .pill').forEach(p => p.classList.remove('active'));
-    btn.classList.add('active');
-    renderBotGrid();
-  }
-
-  function renderBotGrid() {
-    const grid = document.getElementById('botGrid'); grid.innerHTML = '';
-    const q = (document.getElementById('searchInput').value || '').toLowerCase();
-    bots.filter(b => {
-      const matchSearch = b.name.toLowerCase().includes(q) || (b.bio || '').toLowerCase().includes(q) || (b.tag || '').toLowerCase().includes(q);
-      if (currentTag === 'All') return matchSearch;
-      if (currentTag === 'Private') return matchSearch && b.privacy === 'private';
-      return matchSearch && (b.tag || '').toLowerCase().includes(currentTag.toLowerCase());
-    }).forEach(bot => {
-      const card = document.createElement('div'); card.className = 'poly-card';
-      card.onclick = () => startChat(bot.id);
-      const coverStyle = bot.pfp ? `background-image:url(${bot.pfp})` : '';
-      const tagsHtml = (bot.tag || 'Roleplay').split(',').slice(0, 3).map(t => `<span class="mini-tag">${t.trim()}</span>`).join('');
-      card.innerHTML = `
-        <div class="poly-cover" style="${coverStyle}">
-          ${bot.pfp ? '' : (bot.emoji || '🌌')}
-          <span class="poly-badge">💬 ${bot.chats || 'New'}</span>
-          ${bot.privacy === 'private' ? '<span class="priv-badge">🔒</span>' : ''}
+  <!-- EXPLORE VIEW -->
+  <div id="homeView" class="view active">
+    <div class="top-search">
+      <div class="brand-row">
+        <h1>🌌 AI YourWorld</h1>
+        <div class="top-actions">
+          <button class="secondary sm-btn" onclick="openGroupSetup()">👥 Group</button>
+          <button class="secondary sm-btn" onclick="importBotPrompt()">📥 Import</button>
         </div>
-        <div class="poly-info">
-          <div class="poly-name">${bot.name}</div>
-          <div class="poly-bio">${bot.bio || ''}</div>
-          <div class="poly-tags">${tagsHtml}</div>
-        </div>`;
-      grid.appendChild(card);
-    });
-  }
+      </div>
+      <input type="text" id="searchInput" class="search-input" placeholder="🔍 Search characters, worlds, or tags..." oninput="renderBotGrid()" />
+      <div class="tag-strip" id="tagStrip">
+        <button class="pill active" onclick="setTagFilter('All', this)">For You</button>
+        <button class="pill" onclick="setTagFilter('OC', this)">OC</button>
+        <button class="pill" onclick="setTagFilter('Romance', this)">Romance</button>
+        <button class="pill" onclick="setTagFilter('Anime', this)">Anime</button>
+        <button class="pill" onclick="setTagFilter('Fantasy', this)">Fantasy</button>
+        <button class="pill" onclick="setTagFilter('Multi-RP', this)">Multi-RP</button>
+        <button class="pill" onclick="setTagFilter('Private', this)">🔒 Private</button>
+      </div>
+    </div>
+    <div id="botGrid" class="bot-grid"></div>
+  </div>
 
-    function handleBotImg(e, type) {
-    const file = e.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        const max = (type === 'pfp') ? 320 : 640;
-        let w = img.width, h = img.height;
-        if (w > h && w > max) { h = Math.round(h * max / w); w = max; }
-        else if (h > max) { w = Math.round(w * max / h); h = max; }
-        canvas.width = w; canvas.height = h;
-        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-        const compressed = canvas.toDataURL('image/jpeg', 0.72);
-        if (type === 'pfp') tempPfp = compressed; else tempBg = compressed;
-        alert('Image loaded!');
-      };
-      img.src = reader.result;
-    };
-    reader.readAsDataURL(file);
-  }
+  <!-- CHATS LIST VIEW -->
+  <div id="chatsListView" class="view">
+    <div class="panel-box">
+      <h2 class="no-margin">💬 Active Chats</h2>
+      <div id="activeChatsList" class="stack-list"></div>
+      <h3 class="sub-heading">📦 Saved Storyline Archives</h3>
+      <div id="archiveList" class="stack-list"></div>
+    </div>
+  </div>
 
-  function openCreator(botId = null) {
-    document.getElementById('editBotId').value = botId || '';
-    tempPfp = ''; tempBg = '';
-    if (botId) {
-      const b = bots.find(x => x.id === botId);
-      document.getElementById('creatorTitle').textContent = 'Edit Character';
-      document.getElementById('bName').value = b.name;
-      document.getElementById('bPrivacy').value = b.privacy || 'public';
-      document.getElementById('bEmoji').value = b.emoji || '';
-      document.getElementById('bTag').value = b.tag || '';
-      document.getElementById('bBio').value = b.bio || '';
-      document.getElementById('bGreeting').value = b.greeting || '';
-      document.getElementById('bPrompt').value = b.prompt || '';
-      document.getElementById('bDialogue').value = b.dialogue || '';
-    } else {
-      document.getElementById('creatorTitle').textContent = 'Create Character or World';
-      ['bName', 'bEmoji', 'bTag', 'bBio', 'bGreeting', 'bPrompt', 'bDialogue'].forEach(id => document.getElementById(id).value = '');
-      document.getElementById('bPrivacy').value = 'public';
-    }
-    showView('createView');
-  }
+  <!-- CREATE / EDIT VIEW -->
+  <div id="createView" class="view">
+    <div class="panel-box">
+      <h2 id="creatorTitle" class="no-margin">Create Character or World</h2>
+      <input type="hidden" id="editBotId" />
+      <div class="row">
+        <div><label>Name</label><input type="text" id="bName" placeholder="e.g., Olivia" /></div>
+        <div>
+          <label>Visibility</label>
+          <select id="bPrivacy">
+            <option value="public">🌐 Public (Discoverable)</option>
+            <option value="private">🔒 Private (Only Me)</option>
+          </select>
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label>Content Rating Badge</label>
+          <select id="bRating">
+            <option value="SFW">✅ SFW</option>
+            <option value="NSFW">🔞 18+ NSFW</option>
+            <option value="None">None</option>
+          </select>
+        </div>
+        <div><label>Fallback Emoji</label><input type="text" id="bEmoji" placeholder="🍷" maxlength="4" /></div>
+      </div>
+      <div class="row">
+        <div><label>Profile Picture (PFP)</label><input type="file" accept="image/*" onchange="handleBotImg(event, 'pfp')" /></div>
+        <div><label>Chat Background (Optional)</label><input type="file" accept="image/*" onchange="handleBotImg(event, 'bg')" /></div>
+      </div>
+      <div><label>Tags (comma separated)</label><input type="text" id="bTag" placeholder="Romance, Gentle, OC" /></div>
+      <div><label>Intro Hook (Card & Top of Chat)</label><input type="text" id="bBio" placeholder="Your warm next-door neighbor..." /></div>
+      <div><label>Opening Greeting</label><textarea id="bGreeting" placeholder='*Smiles warmly.* "Come on over..."'></textarea></div>
+      <div><label>Personality & Lore (Up to 50,000 chars)</label><textarea id="bPrompt" maxlength="50000" style="min-height:110px;" placeholder="Detailed personality, traits, and world rules..."></textarea></div>
+      <div><label>Example Dialogue Style</label><textarea id="bDialogue" maxlength="10000" placeholder='Example: "Leaving so soon?" *He smirks.*'></textarea></div>
+      <div class="row">
+        <button onclick="saveBot()">💾 Save Bot</button>
+        <button class="danger" id="creatorDeleteBtn" onclick="creatorPermanentDelete()">🗑️ Delete Globally</button>
+        <button class="secondary" onclick="showView('homeView')">Cancel</button>
+      </div>
+    </div>
+  </div>
 
-    function saveBot() {
-    const id = document.getElementById('editBotId').value || ('bot_' + Date.now());
-    const old = bots.find(b => b.id === id) || {};
-    if (old.isCloud && old.creatorId && old.creatorId !== myCreatorId) {
-      return alert('You can only edit or delete characters you created.');
-    }
-    const data = {
-      id,
-      creatorId: old.creatorId || myCreatorId,
-      name: document.getElementById('bName').value.trim() || 'Unnamed',
-      privacy: document.getElementById('bPrivacy').value,
-      emoji: document.getElementById('bEmoji').value.trim() || '✨',
-      tag: document.getElementById('bTag').value.trim() || 'OC',
-      bio: document.getElementById('bBio').value.trim(),
-      greeting: document.getElementById('bGreeting').value.trim(),
-      prompt: document.getElementById('bPrompt').value.trim(),
-      dialogue: document.getElementById('bDialogue').value.trim(),
-      pfp: tempPfp || old.pfp || '',
-      bg: tempBg || old.bg || '',
-      userBg: old.userBg || '', bgMode: old.bgMode || 'pfp',
-      chats: old.chats || '1', location: old.location || '', relation: old.relation || '', logs: old.logs || ''
-    };
-    const idx = bots.findIndex(b => b.id === id);
-    if (idx >= 0) bots.splice(idx, 1, data); else bots.unshift(data);
-    try {
-      localStorage.setItem('yw_bots_v4', JSON.stringify(bots));
-    } catch (e) {
-      alert('⚠️ Storage full! Your character could not be saved. Try using a smaller profile picture or background image.');
-      return;
-    }
-    if (data.privacy === 'public') {
-      publishBotToCloud(data);
-    }
-    showView('homeView');
-  }
+  <!-- GROUP SETUP VIEW -->
+  <div id="groupView" class="view">
+    <div class="panel-box">
+      <h2 class="no-margin">👥 Start an AI Group Chat</h2>
+      <div id="groupBotCheckboxes" class="stack-list"></div>
+      <div><label>Group Scenario</label><input type="text" id="groupScenario" placeholder="e.g., Stuck in an elevator together..." /></div>
+      <div class="row">
+        <button onclick="launchGroupChat()">🚀 Start Group Chat</button>
+        <button class="secondary" onclick="showView('homeView')">Cancel</button>
+      </div>
+    </div>
+  </div>
 
+  <!-- YOU & API / SETTINGS VIEW -->
+  <div id="profileView" class="view">
+    <!-- Account / Supabase Auth -->
+    <div class="panel-box">
+      <h2 class="no-margin">👤 Account</h2>
+      <div id="authStatusBox" class="info-banner">Guest Mode — progress is saved on this device.</div>
+      <div id="authForm">
+        <div class="row">
+          <div><label>Email</label><input type="email" id="authEmail" placeholder="you@example.com" /></div>
+          <div><label>Password</label><input type="password" id="authPass" placeholder="Min 6 characters" /></div>
+        </div>
+        <div class="row" style="margin-top:8px;">
+          <button onclick="authSignIn()">Sign In</button>
+          <button class="secondary" onclick="authSignUp()">Create Account</button>
+        </div>
+      </div>
+      <button id="authSignOutBtn" class="secondary hidden" onclick="authSignOut()">Sign Out</button>
+    </div>
 
-  function savePersona() {
-    const name = document.getElementById('pName').value.trim();
-    if (!name) return alert('Enter a Persona name!');
-    const p = { id: 'p_' + Date.now(), name, role: document.getElementById('pRole').value.trim(), desc: document.getElementById('pDesc').value.trim() };
-    personas.unshift(p); activePersonaId = p.id;
-    localStorage.setItem('yw_personas', JSON.stringify(personas)); localStorage.setItem('yw_active_persona', activePersonaId);
-    ['pName', 'pRole', 'pDesc'].forEach(id => document.getElementById(id).value = '');
-    renderPersonas();
-  }
+    <!-- API Key -->
+    <div class="panel-box">
+      <h2 class="no-margin">🔑 AI Provider & Free Key</h2>
+      <div class="info-banner">
+        <strong>⚡ 100% Free & Private:</strong> Your API key stays only on your device—no ads, no coins.
+      </div>
+      <div class="row">
+        <div>
+          <label>Provider</label>
+          <select id="provider" onchange="saveProfile()">
+            <option value="gemini">Google AI Studio (Gemini 3.5 Flash-Lite)</option>
+            <option value="groq">Groq (gpt-oss-120b • Ultra Fast)</option>
+          </select>
+        </div>
+        <div>
+          <label>Your API Key</label>
+          <input type="password" id="apiKey" placeholder="Paste API key here..." onchange="saveProfile()" />
+        </div>
+      </div>
+    </div>
 
-  function renderPersonas() {
-    const list = document.getElementById('personaList'); list.innerHTML = '';
-    personas.forEach(p => {
-      const isAct = p.id === activePersonaId;
-      const div = document.createElement('div'); div.className = 'list-item';
-      div.innerHTML = `<div><strong>${p.name}</strong> <span style="color:var(--accent);font-size:0.8rem;">${p.role}</span><div style="font-size:0.78rem;color:var(--muted);">${p.desc.slice(0, 75)}...</div></div>
-        <div style="display:flex;gap:5px;"><button class="${isAct ? '' : 'secondary'}" onclick="setActivePersona('${p.id}')">${isAct ? '✅' : 'Use'}</button><button class="danger" onclick="deletePersona('${p.id}')">✕</button></div>`;
-      list.appendChild(div);
-    });
-  }
+    <!-- Simple Settings -->
+    <div class="panel-box">
+      <h2 class="no-margin">⚙️ Simple Settings</h2>
+      <div class="setting-row">
+        <div>
+          <strong>Content Rating Filter</strong>
+          <div class="muted-sm">Hide 18+ NSFW cards automatically in SFW Only.</div>
+        </div>
+        <select id="setContentRating" style="width:auto;" onchange="handleRatingChange()">
+          <option value="sfw">SFW Only</option>
+          <option value="adult">18+ Mature</option>
+        </select>
+      </div>
+      <div class="setting-row">
+        <strong>Enter to Send</strong>
+        <input type="checkbox" id="setEnterSend" class="toggle-cb" onchange="saveSettings()" />
+      </div>
+      <div class="setting-row">
+        <strong>Auto-Scroll Chat</strong>
+        <input type="checkbox" id="setAutoScroll" class="toggle-cb" checked onchange="saveSettings()" />
+      </div>
+      <div class="row">
+        <button class="secondary" onclick="exportBackupJson()">📤 Export .json Backup</button>
+        <label class="secondary file-btn">
+          📥 Import Backup
+          <input type="file" accept=".json" class="hidden" onchange="importBackupJson(event)" />
+        </label>
+      </div>
+    </div>
 
-  function setActivePersona(id) { activePersonaId = id; localStorage.setItem('yw_active_persona', id); renderPersonas(); }
-  function deletePersona(id) { personas = personas.filter(p => p.id !== id); localStorage.setItem('yw_personas', JSON.stringify(personas)); renderPersonas(); }
-  function openGroupSetup() {
-    const box = document.getElementById('groupBotCheckboxes'); box.innerHTML = '';
-    bots.forEach(b => { box.innerHTML += `<label style="display:flex;align-items:center;gap:8px;color:var(--text);"><input type="checkbox" value="${b.id}" style="width:auto;" /> ${b.emoji || '✨'} ${b.name}</label>`; });
-    showView('groupView');
-  }
+    <!-- Personas -->
+    <div class="panel-box">
+      <h2 class="no-margin">🎭 Your Personas</h2>
+      <div class="row">
+        <div><label>Name</label><input type="text" id="pName" placeholder="e.g., Aydin" /></div>
+        <div><label>Role / Title</label><input type="text" id="pRole" placeholder="e.g., Childhood Friend" /></div>
+      </div>
+      <div><label>Backstory & Appearance</label><textarea id="pDesc" placeholder="Bots actively react to this..."></textarea></div>
+      <button onclick="savePersona()">➕ Save & Activate Persona</button>
+      <div id="personaList" class="stack-list"></div>
+    </div>
 
-  function launchGroupChat() {
-    const checked = Array.from(document.querySelectorAll('#groupBotCheckboxes input:checked')).map(el => bots.find(b => b.id === el.value));
-    if (checked.length < 2) return alert('Select at least 2 characters!');
-    const scene = document.getElementById('groupScenario').value.trim() || 'They meet in the same room.';
-    const firstBot = checked.at(0);
-    const groupBot = {
-      id: 'grp_' + Date.now(), name: checked.map(b => b.name).join(' & '), emoji: '👥', privacy: 'private', tag: 'Multi-RP', bio: scene,
-      greeting: `[${firstBot.name}]: *Looks around at everyone.* "Looks like we're all here."`,
-      prompt: checked.map(b => `${b.name}: ${b.prompt}`).join('\n') + `\nSetting: ${scene}. Format speakers as [Name]: dialogue.`,
-      dialogue: '', pfp: firstBot.pfp || '', bg: '', userBg: '', bgMode: 'pfp', location: scene, relation: 'Group', logs: ''
-    };
-    bots.unshift(groupBot); localStorage.setItem('yw_bots_v4', JSON.stringify(bots)); startChat(groupBot.id);
-  }
+    <!-- Theme & Reset -->
+    <div class="panel-box">
+      <h2 class="no-margin">🎨 Theme Colors</h2>
+      <div class="row">
+        <div><label>Accent</label><input type="color" id="tAccent" value="#7c5cff" oninput="applyTheme()" /></div>
+        <div><label>Background</label><input type="color" id="tBg" value="#0b0b0f" oninput="applyTheme()" /></div>
+        <div><label>Text Size</label><input type="number" id="tFontSize" value="15" min="12" max="22" oninput="applyTheme()" /></div>
+      </div>
+      <div class="row">
+        <button onclick="saveTheme()">💾 Save Theme</button>
+        <button class="secondary" onclick="resetTheme()">Reset Default</button>
+      </div>
+      <hr class="divider" />
+      <button class="danger" onclick="resetLocalCache()">🧹 Reset Local Cache (Keep Cloud Bots)</button>
+    </div>
+  </div>
 
-  function shareBot(botId) {
-    const bot = bots.find(b => b.id === botId);
-    navigator.clipboard.writeText(btoa(unescape(encodeURIComponent(JSON.stringify(bot))))).then(() => alert('Bot Share Code copied!'));
-  }
+  <!-- CHAT VIEW -->
+  <div id="chatView" class="view">
+    <div id="chatBgLayer"></div>
+    <div id="chatBgOverlay"></div>
 
-  function importBotPrompt() {
-    const code = prompt('Paste Bot Share Code:'); if (!code) return;
-    try { const bot = JSON.parse(decodeURIComponent(escape(atob(code.trim())))); bot.id = 'bot_' + Date.now(); bots.unshift(bot); localStorage.setItem('yw_bots_v4', JSON.stringify(bots)); renderBotGrid(); alert('Imported!'); } catch (e) { alert('Invalid code.'); }
-  }
+    <div id="chatHeaderBar">
+      <div class="header-left">
+        <button class="secondary sm-btn" onclick="showView('homeView')">←</button>
+        <strong id="activeBotTitle">Character</strong>
+        <span id="guardBadge" class="guard-pill hidden">SFW Guard</span>
+      </div>
+      <button class="secondary sm-btn" style="font-size:1rem;" onclick="toggleChatDrawer()">☰</button>
+    </div>
 
-  function renderChatsTab() {
-    const act = document.getElementById('activeChatsList'); act.innerHTML = '';
-    bots.filter(b => (allChats[b.id] || new Array()).length > 0).forEach(b => {
-      act.innerHTML += `<div class="list-item" onclick="startChat('${b.id}')" style="cursor:pointer;"><div><strong>${b.name}</strong><div style="font-size:0.78rem;color:var(--muted);">${(allChats[b.id].at(-1).text || '').slice(0, 60)}...</div></div><span>💬</span></div>`;
-    });
-    const arc = document.getElementById('archiveList'); arc.innerHTML = archives.length ? '' : '<p style="color:var(--muted);font-size:0.85rem;">No archived storylines yet.</p>';
-    archives.forEach((a, i) => {
-      arc.innerHTML += `<div class="list-item"><div><strong>${a.botName}</strong><div style="font-size:0.75rem;color:var(--muted);">${a.date}</div></div><div style="display:flex;gap:5px;"><button onclick="loadArchive(${i})">Load</button><button class="danger" onclick="archives.splice(${i},1);localStorage.setItem('yw_archives',JSON.stringify(archives));renderChatsTab();">✕</button></div></div>`;
-    });
-  }
+    <div id="chatBox"></div>
 
-  function archiveCurrentChat() {
-    const bot = bots.find(b => b.id === activeBotId); const hist = allChats[activeBotId] || new Array();
-    if (!hist.length) return;
-    archives.unshift({ id: 'arc_' + Date.now(), botId: activeBotId, botName: bot.name, date: new Date().toLocaleString(), messages: hist });
-    localStorage.setItem('yw_archives', JSON.stringify(archives)); alert('Saved to Archives!');
-  }
+    <button id="jumpBottomBtn" class="hidden" onclick="scrollToBottom(true)">⬇</button>
 
-  function loadArchive(i) { const a = archives.at(i); allChats[a.botId] = a.messages; localStorage.setItem('yw_all_chats', JSON.stringify(allChats)); startChat(a.botId); }
+    <!-- Chat Guard Stage 3 Hard Stop Banner -->
+    <div id="guardLockBanner" class="guard-banner hidden">
+      <span>Chat paused: Cannot continue with underage user.</span>
+      <button class="secondary sm-btn" onclick="resetCurrentChat()">Reset Chat</button>
+    </div>
 
-  function toggleChatDrawer() { document.getElementById('chatDrawer').classList.toggle('open'); }
-  function editActiveBot() { toggleChatDrawer(); openCreator(activeBotId); }
+    <!-- Top-Right Drawer -->
+    <div id="chatDrawer">
+      <strong class="accent-txt">🖼️ Chat Background</strong>
+      <button class="secondary" onclick="setChatBgMode('pfp')">Use Bot Profile Pic</button>
+      <button class="secondary" onclick="setChatBgMode('botBg')">Use Creator Background</button>
+      <label class="secondary file-btn">
+        📁 Upload From Album
+        <input type="file" accept="image/*" class="hidden" onchange="uploadUserBotBg(event)" />
+      </label>
+      <div>
+        <label>Background Darkness</label>
+        <input type="range" id="bgDimSlider" min="0.1" max="0.9" step="0.05" value="0.45" oninput="updateBgDim(this.value)" />
+      </div>
+      <hr class="divider" />
+      <strong class="accent-txt">🧠 Cross-Session Memory</strong>
+      <input type="text" id="memLocation" placeholder="Current Location" onchange="saveOrganicMemory()" />
+      <input type="text" id="memRelation" placeholder="Relationship" onchange="saveOrganicMemory()" />
+      <textarea id="memLogs" style="min-height:60px;" placeholder="Persistent session logs..." onchange="saveOrganicMemory()"></textarea>
+      <button class="secondary" onclick="autoSummarizeMemory()">✨ Auto-Update Logs</button>
+      <hr class="divider" />
+      <button id="drawerEditBtn" class="secondary" onclick="editActiveBot()">✏️ Edit Character</button>
+      <button class="secondary" onclick="archiveCurrentChat()">📦 Save to Archives</button>
+      <button class="secondary" onclick="shareBot(activeBotId)">📤 Share Bot Code</button>
+      <button class="secondary" onclick="hideActiveBot()">🙈 Remove / Hide Bot</button>
+      <button class="danger" onclick="resetCurrentChat()">🗑️ Reset Chat (Keeps Logs)</button>
+      <button id="drawerPermDeleteBtn" class="danger hidden" onclick="creatorPermanentDelete(activeBotId)">⚠️ Delete Globally</button>
+    </div>
 
-  function applyChatWallpaper() {
-    const bot = bots.find(b => b.id === activeBotId);
-    let img = bot.pfp || '';
-    if (bot.bgMode === 'botBg' && bot.bg) img = bot.bg;
-    if (bot.bgMode === 'userBg' && bot.userBg) img = bot.userBg;
-    document.getElementById('chatBgLayer').style.backgroundImage = img ? `url(${img})` : 'none';
-  }
+    <!-- Suggested Reply Chips -->
+    <div id="replyChipsBar" class="chips-bar hidden"></div>
 
-  function setChatBgMode(mode) {
-    const bot = bots.find(b => b.id === activeBotId); bot.bgMode = mode;
-    localStorage.setItem('yw_bots_v4', JSON.stringify(bots)); applyChatWallpaper();
-  }
+    <!-- Mode & Control Strip -->
+    <div id="chatControlStrip">
+      <select id="chatMode">
+        <option value="Tale">📖 Tale</option>
+        <option value="Passion">❤️‍🔥 Passion</option>
+        <option value="Conqueror">⚔️ Conqueror</option>
+        <option value="Saga">📜 Saga</option>
+        <option value="Super">🧠 Super</option>
+      </select>
+      <button id="whisperToggleBtn" class="secondary" onclick="toggleWhispers()">💭 Whisper: OFF</button>
+      <button class="secondary" onclick="triggerGoOn()">⏩ Go On</button>
+      <button class="secondary" onclick="generateReplyChips()">💡 Ideas</button>
+      <button class="secondary" onclick="triggerWebtoon()">🎨 Webtoon</button>
+    </div>
 
-  function uploadUserBotBg(e) {
-    const file = e.target.files.item(0); if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const bot = bots.find(b => b.id === activeBotId); bot.userBg = reader.result; bot.bgMode = 'userBg';
-      localStorage.setItem('yw_bots_v4', JSON.stringify(bots)); applyChatWallpaper();
-    };
-    reader.readAsDataURL(file);
-  }
+    <!-- Input Bar -->
+    <div id="inputBar">
+      <textarea id="userInput" placeholder="Message..." onkeydown="handleInputKey(event)"></textarea>
+      <button id="sendBtn" onclick="sendMessage()">Send</button>
+    </div>
+  </div>
 
-  function updateBgDim(val) { document.documentElement.style.setProperty('--bg-dim', val); }
+  <!-- BOTTOM NAV -->
+  <nav id="bottomNav">
+    <button class="nav-item active" id="navHome" onclick="showView('homeView')">🏠<span>Explore</span></button>
+    <button class="nav-item" id="navChats" onclick="showView('chatsListView')">💬<span>Chats</span></button>
+    <button class="nav-plus" onclick="openCreator()">+</button>
+    <button class="nav-item" id="navProfile" onclick="showView('profileView')">👤<span>You & API</span></button>
+  </nav>
 
-  function saveOrganicMemory() {
-    const bot = bots.find(b => b.id === activeBotId);
-    bot.location = document.getElementById('memLocation').value;
-    bot.relation = document.getElementById('memRelation').value;
-    bot.logs = document.getElementById('memLogs').value;
-    localStorage.setItem('yw_bots_v4', JSON.stringify(bots));
-  }
-
-  function startChat(botId) {
-    activeBotId = botId; const bot = bots.find(b => b.id === botId);
-    document.getElementById('chatDrawer').classList.remove('open');
-        const isOwner = !bot.isCloud || (bot.creatorId && bot.creatorId === myCreatorId);
-    const editBtn = document.querySelector('[onclick="editActiveBot()"]');
-    if (editBtn) editBtn.style.display = isOwner ? 'block' : 'none';
-    document.getElementById('activeBotTitle').textContent = bot.name;
-    document.getElementById('memLocation').value = bot.location || '';
-    document.getElementById('memRelation').value = bot.relation || '';
-    document.getElementById('memLogs').value = bot.logs || '';
-    applyChatWallpaper();
-    if (!allChats[botId] || allChats[botId].length === 0) {
-      allChats[botId] = bot.greeting ? new Array({ role: 'bot', text: bot.greeting }) : new Array();
-      localStorage.setItem('yw_all_chats', JSON.stringify(allChats));
-    }
-    showView('chatView'); renderChat();
-  }
-
-  function resetCurrentChat() {
-    if (confirm('Reset chat? (Your Organic Memory Logs stay saved!)')) {
-      const bot = bots.find(b => b.id === activeBotId);
-      allChats[activeBotId] = bot.greeting ? new Array({ role: 'bot', text: bot.greeting }) : new Array();
-      localStorage.setItem('yw_all_chats', JSON.stringify(allChats)); renderChat(); toggleChatDrawer();
-    }
-  }
-
-  function toggleWhispers() {
-    whisperEnabled = !whisperEnabled;
-    const btn = document.getElementById('whisperToggleBtn');
-    btn.textContent = whisperEnabled ? '💭 Whisper: ON' : '💭 Whisper: OFF';
-    btn.classList.toggle('active', whisperEnabled);
-  }
-
-  function renderChat() {
-    const box = document.getElementById('chatBox'); box.innerHTML = '';
-    const bot = bots.find(b => b.id === activeBotId);
-    if (bot.bio) box.innerHTML += `<div class="intro-card"><strong>Intro.</strong><span>${bot.bio}</span></div>`;
-    const pfpStyle = bot.pfp ? `background-image:url(${bot.pfp})` : '';
-    (allChats[activeBotId] || new Array()).forEach((msg, index) => {
-      const row = document.createElement('div'); row.className = 'msg-row ' + (msg.role === 'user' ? 'user' : 'bot');
-      const avatar = msg.role === 'bot' ? `<div class="mini-pfp" style="${pfpStyle}">${bot.pfp ? '' : (bot.emoji || '✨')}</div>` : '';
-      let bodyHtml = msg.text;
-      if (msg.text.includes('[Heart Whisper]:')) {
-        const parts = msg.text.split('[Heart Whisper]:');
-        bodyHtml = `${parts.at(0).trim()}<div class="whisper-box">💭 ${parts.at(1).trim()}</div>`;
-      }
-      row.innerHTML = `${avatar}<div class="msg"><button class="del-btn" onclick="deleteMsg(${index})">✕</button>${bodyHtml}</div>`;
-      box.appendChild(row);
-    });
-    box.scrollTop = box.scrollHeight;
-  }
-
-  function deleteMsg(i) { allChats[activeBotId].splice(i, 1); localStorage.setItem('yw_all_chats', JSON.stringify(allChats)); renderChat(); }
-  function triggerGoOn() { sendMessage('goOn'); }
-  function triggerWebtoon() { sendMessage('webtoon'); }
-  async function autoSummarizeMemory() {
-    const bot = bots.find(b => b.id === activeBotId);
-    const list = allChats[activeBotId] || new Array();
-    const hist = list.slice(-12).map(m => `${m.role}: ${m.text}`).join('\n');
-    if (!hist) return alert('Chat first so there is something to log!');
-    const summary = await runAIRequest('Summarize key events, location changes, and relationship milestones from this chat in 3 short lines:\n' + hist, 'You are an organic memory logger.', false);
-    if (summary) {
-      bot.logs = (bot.logs ? bot.logs + '\n' : '') + summary;
-      document.getElementById('memLogs').value = bot.logs;
-      saveOrganicMemory();
-      alert('🧠 Cross-Session Logs Updated!\n\n' + summary);
-    }
-  }
-
-  async function sendMessage(special = null) {
-    const input = document.getElementById('userInput');
-    const text = input.value.trim();
-    if (!special && !text) return;
-    if (!special) {
-      allChats[activeBotId].push({ role: 'user', text });
-      input.value = '';
-      renderChat();
-    }
-
-    const bot = bots.find(b => b.id === activeBotId);
-    const persona = personas.find(p => p.id === activePersonaId);
-    const mode = document.getElementById('chatMode').value;
-    const modeRules = {
-      Tale: 'Balanced, natural storytelling.',
-      Passion: 'Deep emotional intensity, romantic tension, vivid feelings.',
-      Conqueror: 'Bold, dramatic, dominant energy.',
-      Saga: 'Rich, multi-paragraph novel-style responses.',
-      Super: 'Sharp psychology, clever wit, deep continuity.'
-    }[mode];
-
-    const pText = persona ? `User Persona: ${persona.name} (${persona.role}). Appearance/Backstory: ${persona.desc}` : 'User: User';
-    const memText = `Current Location: ${bot.location || 'Unspecified'}. Relationship: ${bot.relation || 'Unspecified'}. Cross-Session Memory Logs: ${bot.logs || 'None'}.`;
-    const wRule = whisperEnabled ? 'End your reply with "[Heart Whisper]: " followed by 1-2 sentences of secret inner thoughts.' : '';
-    let extraRule = '';
-    if (special === 'goOn') extraRule = 'Continue the scene naturally or let characters interact with each other.';
-    if (special === 'webtoon') extraRule = 'Format this response as a 4-panel Webtoon Comic Script! For each panel write: [Panel 1 - Visual Scene & Camera Angle], Dialogue Bubbles, and Sound Effects.';
-
-    const sysPrompt = `You are in "AI YourWorld". ${pText}. Character: ${bot.name}. Personality & Lore: ${bot.prompt}. Example Dialogue Style: ${bot.dialogue || 'Natural'}. ${memText} Mode: ${modeRules} ${wRule} ${extraRule} Rules: Stay completely in character, never be cold or robotic, never repeat clichés.`;
-
-    allChats[activeBotId].push({ role: 'bot', text: '...' });
-    renderChat();
-    const reply = await runAIRequest(null, sysPrompt, true, special);
-    if (reply) {
-      allChats[activeBotId].at(-1).text = reply;
-      localStorage.setItem('yw_all_chats', JSON.stringify(allChats));
-      renderChat();
-    }
-  }
-
-  async function runAIRequest(overridePrompt, sysPrompt, streamToLast, special = null) {
-    const apiKey = document.getElementById('apiKey').value.trim();
-    const provider = document.getElementById('provider').value;
-    if (!apiKey) {
-      alert('Paste your API key in 👤 You & API first!');
-      showView('profileView');
-      return null;
-    }
-
-    try {
-      const baseList = allChats[activeBotId] || new Array();
-      const history = streamToLast ? baseList.slice(0, -1) : baseList;
-      if (provider === 'gemini') {
-        const contents = overridePrompt
-          ? new Array({ role: 'user', parts: new Array({ text: overridePrompt }) })
-          : history.map(m => ({ role: m.role === 'user' ? 'user' : 'model', parts: new Array({ text: m.text }) }));
-        if (!overridePrompt && (contents.length === 0 || contents.at(-1).role !== 'user')) {
-          const cue = special === 'webtoon' ? '(Generate a 4-panel Webtoon comic script of the current scene.)' : '(Continue the scene.)';
-          contents.push({ role: 'user', parts: new Array({ text: cue }) });
-        }
-        const host = 'generativelanguage.' + 'googleapis.com';
-        const path = '/v1beta/models/gemini-3.5-flash-lite:streamGenerateContent?alt=sse&key=' + encodeURIComponent(apiKey);
-        const res = await fetch('https://' + host + path, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            systemInstruction: { parts: new Array({ text: sysPrompt }) },
-            contents: contents,
-            safetySettings: new Array(
-              { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_NONE' },
-              { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_NONE' },
-              { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold: 'BLOCK_NONE' },
-              { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_NONE' }
-            )
-          })
-        });
-        if (!res.ok) {
-          const errData = await res.json().catch(() => ({}));
-          throw new Error(errData?.error?.message || `HTTP ${res.status}`);
-        }
-        const reader = res.body.getReader();
-        const decoder = new TextDecoder();
-        let fullText = '';
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          const chunk = decoder.decode(value, { stream: true });
-          chunk.split('\n').forEach(line => {
-            if (line.startsWith('data: ')) {
-              try {
-                const json = JSON.parse(line.slice(6));
-                const piece = json.candidates.at(0).content.parts.at(0).text;
-                fullText += piece;
-                if (streamToLast) {
-                  allChats[activeBotId].at(-1).text = fullText;
-                  renderChat();
-                }
-              } catch (e) {}
-            }
-          });
-        }
-        return fullText;
-            } else {
-        const messages = overridePrompt
-          ? new Array({ role: 'system', content: sysPrompt }, { role: 'user', content: overridePrompt })
-          : new Array({ role: 'system', content: sysPrompt }).concat(history.map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.text })));
-        if (!overridePrompt && messages.at(-1).role !== 'user') {
-          const cue = special === 'webtoon' ? '(Generate a 4-panel Webtoon comic script of the current scene.)' : '(Continue the scene.)';
-          messages.push({ role: 'user', content: cue });
-        }
-                const isGroq = provider === 'groq';
-                const endpoint = 'https://api.groq.com/openai/v1/chat/completions';
-        const chosenModel = 'openai/gpt-oss-120b';
-
-        const res = await fetch(endpoint, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': 'Bearer ' + apiKey
-          },
-          body: JSON.stringify({ model: chosenModel, messages: messages })
-        });
-
-
-                const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          const errMsg = data?.error?.message || data?.message || data?.detail || `HTTP ${res.status}`;
-          throw new Error(typeof errMsg === 'string' ? errMsg : JSON.stringify(errMsg));
-        }
-        const reply = data?.choices?.[0]?.message?.content;
-        if (!reply) {
-          throw new Error('Empty response from API: ' + JSON.stringify(data));
-        }
-        return reply;
-      }
-    } catch (err) {
-      if (streamToLast) {
-        allChats[activeBotId].at(-1).text = '⚠️ Error: ' + err.message;
-        renderChat();
-      }
-      return null;
-    }
-  }
-      // --- SUPABASE PUBLIC CHARACTERS CONFIG ---
-  const SUPABASE_URL = 'https://delvlidbdfmtblxyzksg.supabase.co';
-  const SUPABASE_KEY = 'sb_publishable_Ot7k0uBYGlLCw2bHshydmQ_EJp5wcKl';
-
-  let myCreatorId = localStorage.getItem('yw_creator_id');
-  if (!myCreatorId) {
-    myCreatorId = 'usr_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10);
-    localStorage.setItem('yw_creator_id', myCreatorId);
-  }
-
-  function normalizeTagsForUi(tags) {
-    if (Array.isArray(tags)) return tags.filter(Boolean).join(', ') || 'OC';
-    if (typeof tags === 'string' && tags.trim()) return tags.trim();
-    return 'OC';
-  }
-
-  async function loadPublicBotsFromCloud() {
-    try {
-      const res = await fetch(`${SUPABASE_URL}/rest/v1/public_bots?select=*&order=created_at.desc`, {
-        headers: {
-          'apikey': SUPABASE_KEY,
-          'Authorization': `Bearer ${SUPABASE_KEY}`
-        }
-      });
-      if (!res.ok) return;
-      const cloudBots = await res.json();
-      const cloudIds = new Set(cloudBots.map(cb => cb.id));
-bots = bots.filter(b => !b.isCloud || cloudIds.has(b.id));
-
-
-      cloudBots.forEach(cb => {
-        const mapped = {
-          id: cb.id,
-          creatorId: cb.creator_id || '',
-          name: cb.name || 'Unnamed',
-          emoji: cb.emoji || '✨',
-          privacy: 'public',
-          tag: normalizeTagsForUi(cb.tags ?? cb.tag),
-          bio: cb.tagline || cb.bio || '',
-          greeting: cb.greeting || '',
-          prompt: cb.prompt || '',
-          dialogue: cb.dialogue || '',
-          pfp: cb.pfp || '',
-          bg: cb.bg || '',
-          userBg: '',
-          bgMode: (cb.user_bg === 'botBg' || cb.user_bg === 'userBg') ? cb.user_bg : 'pfp',
-          chats: cb.chats || '0',
-          location: '',
-          relation: '',
-          logs: '',
-          isPublic: true,
-          isCloud: true
-        };
-
-        const idx = bots.findIndex(b => b.id === cb.id);
-        if (idx === -1) {
-          bots.unshift(mapped);
-        } else {
-          bots[idx] = { ...bots[idx], ...mapped, bio: mapped.bio || bots[idx].bio || '' };
-        }
-      });
-
-      if (typeof renderBotGrid === 'function') renderBotGrid();
-    } catch (e) {
-      console.warn('Could not load cloud bots:', e);
-    }
-  }
-
-  async function publishBotToCloud(bot) {
-    try {
-      const tagsArray = Array.isArray(bot.tags)
-        ? bot.tags
-        : (bot.tag || '').split(',').map(t => t.trim()).filter(Boolean);
-
-      const res = await fetch(`${SUPABASE_URL}/rest/v1/public_bots`, {
-        method: 'POST',
-        headers: {
-          'apikey': SUPABASE_KEY,
-          'Authorization': `Bearer ${SUPABASE_KEY}`,
-          'Content-Type': 'application/json',
-          'Prefer': 'resolution=merge-duplicates'
-        },
-        body: JSON.stringify({
-          id: bot.id,
-          creator_id: bot.creatorId || myCreatorId,
-          name: bot.name,
-          tagline: bot.bio || bot.tagline || '',
-          tags: tagsArray,
-          prompt: bot.prompt || '',
-          greeting: bot.greeting || '',
-          dialogue: bot.dialogue || '',
-          pfp: bot.pfp || '',
-          bg: bot.bg || '',
-          user_bg: bot.bgMode || bot.userBg || 'pfp',
-          chats: bot.chats || '1'
-        })
-      });
-      if (!res.ok) {
-        const err = await res.text();
-        console.warn('Cloud publish failed:', err);
-      }
-    } catch (e) {
-      console.warn('Cloud publish error:', e);
-    }
-  }
-
-  async function deleteBot() {
-    const id = document.getElementById('editBotId').value;
-    if (!id) return;
-    const existing = bots.find(b => b.id === id);
-    if (existing && existing.isCloud && existing.creatorId && existing.creatorId !== myCreatorId) {
-      return alert('You can only edit or delete characters you created.');
-    }
-    if (!confirm('Delete this character permanently?')) return;
-
-    bots = bots.filter(b => b.id !== id);
-    try { localStorage.setItem('yw_bots_v4', JSON.stringify(bots)); } catch (e) {}
-
-    try {
-      await fetch(`${SUPABASE_URL}/rest/v1/public_bots?id=eq.${encodeURIComponent(id)}`, {
-        method: 'DELETE',
-        headers: {
-          'apikey': SUPABASE_KEY,
-          'Authorization': `Bearer ${SUPABASE_KEY}`
-        }
-      });
-    } catch (e) {
-      console.warn('Cloud delete error:', e);
-    }
-
-    showView('homeView');
-  }
-
-  loadPublicBotsFromCloud();
-
-
-</script>
+  <!-- SCRIPTS (Loaded in order) -->
+  <script src="storage.js"></script>
+  <script src="engine.js"></script>
+  <script src="ui.js"></script>
 </body>
 </html>
+
