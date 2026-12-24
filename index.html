@@ -304,12 +304,17 @@
     </div>
     <button id="previewFavBtn" class="preview-fav-btn" onclick="toggleFavoriteCurrent()" title="Save to Favorites">☆</button>
   </div>
-  <p id="previewDesc" class="preview-desc"></p>
+    <p id="previewDesc" class="preview-desc"></p>
+  <div id="previewGreetingWrap" class="preview-greeting-wrap" style="display:none;">
+    <label for="previewGreetingSelect" class="preview-greeting-label">Opening Greeting</label>
+    <select id="previewGreetingSelect" class="preview-greeting-select"></select>
+  </div>
   <div class="preview-actions">
     <button class="secondary" onclick="closeCharPreview()">Close</button>
     <button id="previewChatBtn" class="primary" onclick="startChatFromPreview()">Start Chat</button>
   </div>
 </div>
+
 
 </html>
 

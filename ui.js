@@ -751,6 +751,7 @@ function openCharPreview(botId) {
     .join('');
 
   syncPreviewFavButton();
+  populatePreviewGreetings(bot);
   document.getElementById('charPreviewBackdrop')?.classList.add('open');
   const sheet = document.getElementById('charPreviewSheet');
   if (sheet) {
@@ -771,14 +772,18 @@ function closeCharPreview() {
 
 function startChatFromPreview() {
   const id = previewBotId;
+  const select = document.getElementById('previewGreetingSelect');
+  const chosenGreeting = select ? (select.dataset.selectedGreeting || '') : '';
+  window.selectedBotGreeting = chosenGreeting;
   closeCharPreview();
   if (id === null || id === undefined) return;
   if (typeof startChat === 'function') {
-    startChat(id);
+    startChat(id, chosenGreeting);
   } else if (typeof openChat === 'function') {
     openChat(id);
   }
 }
+
 
 const YW_VIEW_MODE_KEY = 'yw_feed_view_mode';
 
@@ -806,3 +811,37 @@ document.addEventListener('DOMContentLoaded', () => {
   const savedMode = localStorage.getItem(YW_VIEW_MODE_KEY) || 'grid';
   applyFeedViewMode(savedMode);
 });
+
+function getBotGreetings(bot) {
+  if (!bot) return [];
+  if (Array.isArray(bot.greetings) && bot.greetings.length) {
+    return bot.greetings.map(g => String(g));
+  }
+  const fallback = bot.greeting || bot.first_mes || bot.intro || '';
+  return fallback ? [String(fallback)] : [];
+}
+
+function populatePreviewGreetings(bot) {
+  const wrap = document.getElementById('previewGreetingWrap');
+  const select = document.getElementById('previewGreetingSelect');
+  if (!wrap || !select) return;
+
+  const greetings = getBotGreetings(bot);
+  if (greetings.length <= 1) {
+    wrap.style.display = 'none';
+    select.innerHTML = '';
+    select.dataset.selectedGreeting = greetings[0] || '';
+    return;
+  }
+
+  wrap.style.display = 'flex';
+  select.innerHTML = greetings
+    .map((g, idx) => `<option value="${idx}">Greeting ${idx + 1}: ${escapeHtml(g.slice(0, 60))}${g.length > 60 ? '…' : ''}</option>`)
+    .join('');
+  select.value = '0';
+  select.dataset.selectedGreeting = greetings[0];
+  select.onchange = () => {
+    const idx = Number(select.value) || 0;
+    select.dataset.selectedGreeting = greetings[idx] || '';
+  };
+}
