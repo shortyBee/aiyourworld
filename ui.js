@@ -779,3 +779,30 @@ function startChatFromPreview() {
     openChat(id);
   }
 }
+
+const YW_VIEW_MODE_KEY = 'yw_feed_view_mode';
+
+function applyFeedViewMode(mode) {
+  const grid = document.getElementById('botGrid');
+  const btn = document.getElementById('viewModeBtn');
+  if (!grid) return;
+
+  const isSwipe = mode === 'swipe';
+  grid.classList.toggle('swipe-mode', isSwipe);
+  if (btn) {
+    btn.textContent = isSwipe ? '⊞ Grid' : '☰ Swipe';
+  }
+}
+
+function toggleFeedView() {
+  const grid = document.getElementById('botGrid');
+  if (!grid) return;
+  const next = grid.classList.contains('swipe-mode') ? 'grid' : 'swipe';
+  localStorage.setItem(YW_VIEW_MODE_KEY, next);
+  applyFeedViewMode(next);
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const savedMode = localStorage.getItem(YW_VIEW_MODE_KEY) || 'grid';
+  applyFeedViewMode(savedMode);
+});

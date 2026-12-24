@@ -209,3 +209,47 @@ textarea { resize: vertical; min-height: 75px; }
 .preview-actions button {
   flex: 1;
 }
+
+/* VERTICAL SWIPE FEED MODE */
+#botGrid.swipe-mode {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  height: calc(100vh - 170px);
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 12px;
+}
+
+#botGrid.swipe-mode .poly-card {
+  flex: 0 0 100%;
+  min-height: 100%;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  display: flex;
+  flex-direction: column;
+  border-radius: 18px;
+  overflow: hidden;
+  margin: 0;
+}
+
+#botGrid.swipe-mode .poly-cover {
+  flex: 1;
+  min-height: 60%;
+  background-size: cover;
+  background-position: center;
+}
+
+#botGrid.swipe-mode .poly-info {
+  padding: 16px;
+}
+
+#botGrid.swipe-mode .poly-name {
+  font-size: 1.35rem;
+}
+
+#botGrid.swipe-mode .poly-bio {
+  -webkit-line-clamp: 4;
+  font-size: 0.96rem;
+}
