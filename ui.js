@@ -427,7 +427,7 @@ function saveOrganicMemory() {
   saveLocalBotsOnly();
 }
 
-function startChat(botId) {
+function startChat(botId, selectedGreeting = '') {
   const bot = bots.find(b => b.id === botId);
   if (!bot) return;
   activeBotId = botId;
@@ -446,8 +446,11 @@ function startChat(botId) {
   document.getElementById('memLogs').value = bot.logs || '';
   applyChatWallpaper();
 
+  const openingLine = selectedGreeting || bot.greeting || '';
   if (!allChats[botId] || allChats[botId].length === 0) {
-    allChats[botId] = bot.greeting ? [{ role: 'bot', variants: [bot.greeting], activeVariant: 0 }] : [];
+    allChats[botId] = openingLine
+      ? [{ role: 'bot', variants: [openingLine], activeVariant: 0 }]
+      : [];
     saveChatsStorage();
   }
   showView('chatView');
@@ -455,8 +458,9 @@ function startChat(botId) {
   renderChat();
 }
 
+
 function resetCurrentChat() {
-  if (!confirm('Reset chat? (Your Organic Memory Logs stay saved!)')) return;
+  if (!confirm('Reset chat? (Your Organic Memory Logs stay saved!)')) return;    
   const bot = bots.find(b => b.id === activeBotId);
   if (!bot) return;
   resetChatGuardState();
