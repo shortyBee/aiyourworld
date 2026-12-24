@@ -104,9 +104,10 @@ function resetLocalCache() {
 function setTagFilter(tag, btn) {
   currentTag = tag;
   document.querySelectorAll('#tagStrip .pill').forEach(p => p.classList.remove('active'));
-  btn.classList.add('active');
+  if (btn) btn.classList.add('active');
   renderBotGrid();
 }
+
 
 function renderBotGrid() {
   const grid = document.getElementById('botGrid');
@@ -115,6 +116,7 @@ function renderBotGrid() {
   const q = (document.getElementById('searchInput').value || '').toLowerCase();
 
   bots.filter(b => {
+  	if (currentTag === 'Favorites') return isBotFavorite(b.id);
     if (hiddenBotIds.includes(b.id)) return false;
     if (appSettings.contentRating !== 'adult' && b.rating === 'NSFW') return false;
     const matchSearch = (b.name || '').toLowerCase().includes(q) || (b.bio || '').toLowerCase().includes(q) || (b.tag || '').toLowerCase().includes(q);
@@ -124,7 +126,7 @@ function renderBotGrid() {
   }).forEach(bot => {
     const card = document.createElement('div');
     card.className = 'poly-card';
-    card.onclick = () => startChat(bot.id);
+    card.onclick = () => openCharPreview(bot.id);
     const coverStyle = bot.pfp ? `background-image:url(${escapeHtml(bot.pfp)})` : '';
     const tagsHtml = (bot.tag || 'Roleplay').split(',').slice(0, 3).map(t => `<span class="mini-tag">${escapeHtml(t.trim())}</span>`).join('');
     let badgeHtml = '';
@@ -691,5 +693,86 @@ async function regenerateLast() {
     isGenerating = false;
     updateGuardUI();
     renderChat();
+  }
+}
+
+const YW_FAVS_KEY = 'yw_favorite_bots';
+let previewBotId = null;
+
+function getFavoriteBotIds() {
+  try {
+    return JSON.parse(localStorage.getItem(YW_FAVS_KEY) || '[]');
+  } catch {
+    return [];
+  }
+}
+
+function isBotFavorite(botId) {
+  return getFavoriteBotIds().includes(botId);
+}
+
+function syncPreviewFavButton() {
+  const btn = document.getElementById('previewFavBtn');
+  if (!btn || !previewBotId) return;
+  const fav = isBotFavorite(previewBotId);
+  btn.textContent = fav ? '★' : '☆';
+  btn.title = fav ? 'Remove from Favorites' : 'Save to Favorites';
+}
+
+function toggleFavoriteCurrent() {
+  if (!previewBotId) return;
+  const current = new Set(getFavoriteBotIds());
+  if (current.has(previewBotId)) {
+    current.delete(previewBotId);
+  } else {
+    current.add(previewBotId);
+  }
+  localStorage.setItem(YW_FAVS_KEY, JSON.stringify([...current]));
+  syncPreviewFavButton();
+  renderBotGrid();
+}
+
+function openCharPreview(botId) {
+  const list = typeof bots !== 'undefined' ? bots : [];
+  const bot = list.find(b => String(b.id) === String(botId));
+  if (!bot) return;
+
+  previewBotId = bot.id;
+  document.getElementById('previewAvatar').src = bot.pfp || bot.avatar || 'logo.png';
+  document.getElementById('previewAvatar').alt = bot.name || 'Character';
+  document.getElementById('previewName').textContent = bot.name || 'Unnamed';
+  document.getElementById('previewDesc').textContent = bot.bio || bot.description || '';
+
+  const tagsEl = document.getElementById('previewTags');
+  const tags = Array.isArray(bot.tags) ? bot.tags : (bot.tag ? [bot.tag] : []);
+  tagsEl.innerHTML = tags
+    .filter(Boolean)
+    .map(t => `<span class="pill">${escapeHtml(String(t))}</span>`)
+    .join('');
+
+  syncPreviewFavButton();
+  document.getElementById('charPreviewBackdrop')?.classList.add('open');
+  const sheet = document.getElementById('charPreviewSheet');
+  if (sheet) {
+    sheet.classList.add('open');
+    sheet.setAttribute('aria-hidden', 'false');
+  }
+}
+
+function closeCharPreview() {
+  document.getElementById('charPreviewBackdrop')?.classList.remove('open');
+  const sheet = document.getElementById('charPreviewSheet');
+  if (sheet) {
+    sheet.classList.remove('open');
+    sheet.setAttribute('aria-hidden', 'true');
+  }
+  previewBotId = null;
+}
+
+function startChatFromPreview() {
+  const id = previewBotId;
+  closeCharPreview();
+  if (id !== null && typeof openChat === 'function') {
+    openChat(id);
   }
 }

@@ -119,3 +119,93 @@ textarea { resize: vertical; min-height: 75px; }
 .nav-item.active { color: var(--accent); }
 .nav-plus { background: var(--accent); color: #fff; width: 42px; height: 42px; border-radius: 14px; font-size: 1.4rem; display: flex; align-items: center; justify-content: center; }
 .list-item { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+
+/* CHARACTER PREVIEW BOTTOM SHEET */
+.preview-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+  z-index: 900;
+}
+.preview-backdrop.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+.preview-sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-height: 75vh;
+  overflow-y: auto;
+  background: #171722;
+  color: #f4f4f8;
+  border-radius: 20px 20px 0 0;
+  padding: 12px 18px 24px;
+  transform: translateY(105%);
+  transition: transform 0.25s ease;
+  z-index: 901;
+  box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.45);
+}
+.preview-sheet.open {
+  transform: translateY(0);
+}
+.preview-handle {
+  width: 40px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.25);
+  margin: 0 auto 14px;
+}
+.preview-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.preview-avatar {
+  width: 64px;
+  height: 64px;
+  border-radius: 14px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+.preview-title-wrap {
+  flex: 1;
+  min-width: 0;
+}
+.preview-title-wrap h2 {
+  margin: 0 0 6px;
+  font-size: 1.15rem;
+}
+.preview-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.preview-fav-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgba(255, 255, 255, 0.06);
+  color: #ffd166;
+  font-size: 1.25rem;
+  cursor: pointer;
+}
+.preview-desc {
+  margin: 0 0 18px;
+  font-size: 0.94rem;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.85);
+}
+.preview-actions {
+  display: flex;
+  gap: 10px;
+}
+.preview-actions button {
+  flex: 1;
+}

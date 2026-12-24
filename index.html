@@ -30,6 +30,7 @@
         <button class="pill" onclick="setTagFilter('Fantasy', this)">Fantasy</button>
         <button class="pill" onclick="setTagFilter('Multi-RP', this)">Multi-RP</button>
         <button class="pill" onclick="setTagFilter('Private', this)">🔒 Private</button>
+        <button class="pill" onclick="setTagFilter('Favorites', this)">Favorites</button>
       </div>
     </div>
     <div id="botGrid" class="bot-grid"></div>
@@ -290,5 +291,24 @@
   <script src="engine.js"></script>
   <script src="ui.js"></script>
 </body>
+<!-- CHARACTER PREVIEW BOTTOM SHEET -->
+<div id="charPreviewBackdrop" class="preview-backdrop" onclick="closeCharPreview()"></div>
+<div id="charPreviewSheet" class="preview-sheet" aria-hidden="true">
+  <div class="preview-handle"></div>
+  <div class="preview-header">
+    <img id="previewAvatar" class="preview-avatar" src="" alt="" />
+    <div class="preview-title-wrap">
+      <h2 id="previewName"></h2>
+      <div id="previewTags" class="preview-tags"></div>
+    </div>
+    <button id="previewFavBtn" class="preview-fav-btn" onclick="toggleFavoriteCurrent()" title="Save to Favorites">☆</button>
+  </div>
+  <p id="previewDesc" class="preview-desc"></p>
+  <div class="preview-actions">
+    <button class="secondary" onclick="closeCharPreview()">Close</button>
+    <button id="previewChatBtn" class="primary" onclick="startChatFromPreview()">Start Chat</button>
+  </div>
+</div>
+
 </html>
 
