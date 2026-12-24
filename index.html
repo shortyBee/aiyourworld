@@ -81,7 +81,9 @@
       <div><label>Intro Hook (Card & Top of Chat)</label><input type="text" id="bBio" placeholder="Your warm next-door neighbor..." /></div>
       <div><label>Opening Greeting</label><textarea id="bGreeting" placeholder='*Smiles warmly.* "Come on over..."'></textarea></div>
       <div><label>Personality & Lore (Up to 50,000 chars)</label><textarea id="bPrompt" maxlength="50000" style="min-height:110px;" placeholder="Detailed personality, traits, and world rules..."></textarea></div>
-      <div><label>Example Dialogue Style</label><textarea id="bDialogue" maxlength="10000" placeholder='Example: "Leaving so soon?" *He smirks.*'></textarea></div>
+      <div><label>Example Dialogue Style</label><textarea id="bDialogue" maxlength="10000" placeholder="Example: 'Leaving so soon?' *He smirks.*"></textarea></div>
+<label for="bLorebook" style="display:block;margin-top:10px;">World Lorebook (one entry per line: <code>keyword1, keyword2: lore text</code>)</label>
+<textarea id="bLorebook" rows="4" placeholder="castle, throne: The Obsidian Citadel sits above the ash plains."></textarea>
       <div class="row">
         <button onclick="saveBot()">💾 Save Bot</button>
         <button class="danger" id="creatorDeleteBtn" onclick="creatorPermanentDelete()">🗑️ Delete Globally</button>

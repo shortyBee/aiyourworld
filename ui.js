@@ -193,10 +193,11 @@ function openCreator(botId = null) {
     document.getElementById('bGreeting').value = b.greeting || '';
     document.getElementById('bPrompt').value = b.prompt || '';
     document.getElementById('bDialogue').value = b.dialogue || '';
+    document.getElementById('bLorebook').value = b.lorebook || '';
     if (delBtn) delBtn.classList.toggle('hidden', !isBotOwner(b));
   } else {
-    document.getElementById('creatorTitle').textContent = 'Create Character or World';
-    ['bName', 'bEmoji', 'bTag', 'bBio', 'bGreeting', 'bPrompt', 'bDialogue'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('creatorTitle').textContent = 'Create Character or World';    
+['bName', 'bEmoji', 'bTag', 'bBio', 'bGreeting', 'bPrompt', 'bDialogue', 'bLorebook'].forEach(id => document.getElementById(id).value = '');
     document.getElementById('bPrivacy').value = 'public';
     document.getElementById('bRating').value = 'SFW';
     if (delBtn) delBtn.classList.add('hidden');
@@ -223,6 +224,7 @@ function saveBot() {
     greeting: document.getElementById('bGreeting').value.trim(),
     prompt: document.getElementById('bPrompt').value.trim(),
     dialogue: document.getElementById('bDialogue').value.trim(),
+    lorebook: document.getElementById('bLorebook').value.trim(),
     pfp: tempPfp || old.pfp || '',
     bg: tempBg || old.bg || '',
     userBg: old.userBg || '',

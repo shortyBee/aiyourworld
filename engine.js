@@ -56,6 +56,42 @@ function updateGuardUI() {
   if (sendBtn) sendBtn.disabled = guardLocked || isGenerating;
   if (input) input.disabled = guardLocked;
 }
+const YW_LORE_KEY = 'yw_world_lorebook';
+
+function parseLoreEntries(rawText) {
+  return String(rawText || '')
+    .split('\n')
+    .map(line => line.trim())
+    .filter(Boolean)
+    .map(line => {
+      const idx = line.indexOf(':');
+      if (idx === -1) return null;
+      const keys = line.slice(0, idx).split(',').map(k => k.trim().toLowerCase()).filter(Boolean);
+      const content = line.slice(idx + 1).trim();
+      return keys.length && content ? { keys, content } : null;
+    })
+    .filter(Boolean);
+}
+
+function getTriggeredLoreContext(bot) {
+  const entries = [
+    ...parseLoreEntries(bot && bot.lorebook),
+    ...parseLoreEntries(localStorage.getItem(YW_LORE_KEY) || '')
+  ];
+  if (!entries.length) return '';
+
+  const recentMsgs = (allChats[activeBotId] || []).slice(-6);
+  const haystack = recentMsgs
+    .map(m => Array.isArray(m.variants) ? (m.variants[m.activeVariant || 0] || '') : (m.text || ''))
+    .join('\n')
+    .toLowerCase();
+
+  const matched = entries.filter(entry => entry.keys.some(k => haystack.includes(k)));
+  if (!matched.length) return '';
+
+  return 'Triggered Lore: ' + matched.map(m => m.content).join(' | ');
+}
+
 
 function buildSystemPrompt(bot, special = null) {
   const persona = personas.find(p => p.id === activePersonaId);
@@ -81,8 +117,11 @@ function buildSystemPrompt(bot, special = null) {
   if (special === 'goOn') extraRule = 'Continue the scene naturally.';
   if (special === 'webtoon') extraRule = 'Format as a 4-panel Webtoon script: [Panel 1 - Visual & Angle], Dialogue, SFX.';
 
-  return `You are in "AI YourWorld". ${pText}. Character: ${bot.name}. Lore: ${bot.prompt}. Example Dialogue: ${bot.dialogue || 'Natural'}. ${memText} ${ratingRule} Mode: ${modeRules} ${wRule} ${extraRule} Stay in character.`;
+   const loreText = getTriggeredLoreContext(bot);
+
+  return `You are in "AI YourWorld". ${pText}. Character: ${bot.name}. Lore: ${bot.prompt}. Example Dialogue: ${bot.dialogue || 'Natural'}. ${memText} ${ratingRule} Mode: ${modeRules} ${wRule} ${extraRule} ${loreText} Stay in character.`;
 }
+
 
 async function runAIRequest(overridePrompt, sysPrompt, onChunk, special = null) {
   const apiKey = document.getElementById('apiKey').value.trim();
