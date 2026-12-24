@@ -772,7 +772,10 @@ function closeCharPreview() {
 function startChatFromPreview() {
   const id = previewBotId;
   closeCharPreview();
-  if (id !== null && typeof openChat === 'function') {
+  if (id === null || id === undefined) return;
+  if (typeof startChat === 'function') {
+    startChat(id);
+  } else if (typeof openChat === 'function') {
     openChat(id);
   }
 }
