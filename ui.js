@@ -385,7 +385,13 @@ function loadArchive(i) {
   startChat(a.botId);
 }
 
-function toggleChatDrawer() { document.getElementById('chatDrawer').classList.toggle('open'); }
+function toggleChatDrawer() {
+  const drawer = document.getElementById('chatDrawer');
+  if (!drawer) return;
+  drawer.classList.toggle('open');
+  if (drawer.classList.contains('open')) syncRpgUI();
+}
+
 function editActiveBot() { toggleChatDrawer(); openCreator(activeBotId); }
 
 function applyChatWallpaper() {
@@ -428,6 +434,49 @@ function saveOrganicMemory() {
   bot.logs = document.getElementById('memLogs').value;
   saveLocalBotsOnly();
 }
+function syncRpgUI() {
+  const bot = bots.find(b => b.id === activeBotId);
+  if (!bot) return;
+  const rpg = ensureBotRpg(bot);
+  const label = getBondLabel(rpg.bond);
+
+  const bondEl = document.getElementById('rpgBond');
+  const bondLabelEl = document.getElementById('rpgBondLabel');
+  const moodEl = document.getElementById('rpgMood');
+  const timeEl = document.getElementById('rpgTime');
+  const currencyEl = document.getElementById('rpgCurrency');
+  const inventoryEl = document.getElementById('rpgInventory');
+  const questEl = document.getElementById('rpgQuest');
+  const badgeEl = document.getElementById('moodBadge');
+
+  if (bondEl) bondEl.value = rpg.bond;
+  if (bondLabelEl) bondLabelEl.textContent = `${label} • ${rpg.bond}`;
+  if (moodEl) moodEl.value = rpg.mood || 'Neutral';
+  if (timeEl) timeEl.value = rpg.worldTime || 'Day 1 • Evening';
+  if (currencyEl) currencyEl.value = Number(rpg.currency) || 0;
+  if (inventoryEl) inventoryEl.value = rpg.inventory || '';
+  if (questEl) questEl.value = rpg.quest || '';
+  if (badgeEl) badgeEl.textContent = `${rpg.mood || 'Neutral'} • ${rpg.bond}`;
+}
+
+function saveBotRpgFromUI() {
+  const bot = bots.find(b => b.id === activeBotId);
+  if (!bot) return;
+  const rpg = ensureBotRpg(bot);
+
+  const bondVal = Number(document.getElementById('rpgBond')?.value ?? rpg.bond);
+  rpg.bond = Math.max(0, Math.min(100, Number.isFinite(bondVal) ? bondVal : 50));
+  rpg.mood = (document.getElementById('rpgMood')?.value || 'Neutral').trim() || 'Neutral';
+  rpg.worldTime = (document.getElementById('rpgTime')?.value || 'Day 1 • Evening').trim() || 'Day 1 • Evening';
+  const currencyVal = Number(document.getElementById('rpgCurrency')?.value ?? 0);
+  rpg.currency = Number.isFinite(currencyVal) ? currencyVal : 0;
+  rpg.inventory = document.getElementById('rpgInventory')?.value ?? '';
+  rpg.quest = (document.getElementById('rpgQuest')?.value || '').trim();
+
+  saveLocalBotsOnly();
+  syncRpgUI();
+}
+
 
 function startChat(botId, selectedGreeting = '') {
   const bot = bots.find(b => b.id === botId);
@@ -446,6 +495,7 @@ function startChat(botId, selectedGreeting = '') {
   document.getElementById('memLocation').value = bot.location || '';
   document.getElementById('memRelation').value = bot.relation || '';
   document.getElementById('memLogs').value = bot.logs || '';
+    syncRpgUI();
   applyChatWallpaper();
 
   const openingLine = selectedGreeting || bot.greeting || '';
@@ -458,6 +508,7 @@ function startChat(botId, selectedGreeting = '') {
   showView('chatView');
   renderReplyChips([]);
   renderChat();
+  if (typeof renderDirectorBar === 'function') renderDirectorBar();
 }
 
 
@@ -471,6 +522,103 @@ function resetCurrentChat() {
   renderChat();
   document.getElementById('chatDrawer').classList.remove('open');
 }
+function getRpgSlotsKey(botId) {
+  return `yw_rpg_slots_${botId}`;
+}
+
+function loadRpgSlots(botId) {
+  try {
+    const raw = localStorage.getItem(getRpgSlotsKey(botId));
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveRpgSlots(botId, slots) {
+  localStorage.setItem(getRpgSlotsKey(botId), JSON.stringify(slots.slice(0, 6)));
+}
+
+function saveRpgSlot(slotIndex = 0, label = '') {
+  const bot = bots.find(b => b.id === activeBotId);
+  if (!bot) return;
+  const rpg = ensureBotRpg(bot);
+  const slots = loadRpgSlots(bot.id);
+  const msgs = JSON.parse(JSON.stringify(allChats[bot.id] || []));
+
+  slots[slotIndex] = {
+    label: (label || `Slot ${slotIndex + 1}`).trim(),
+    savedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    messages: msgs,
+    rpg: JSON.parse(JSON.stringify(rpg)),
+    location: bot.location || '',
+    relation: bot.relation || '',
+    logs: bot.logs || ''
+  };
+
+  saveRpgSlots(bot.id, slots);
+  renderRpgSlotsUI();
+}
+
+
+function branchRpgStory() {
+  const bot = bots.find(b => b.id === activeBotId);
+  if (!bot) return;
+  const slots = loadRpgSlots(bot.id);
+  const branchName = `Branch ${slots.length + 1} (${ensureBotRpg(bot).worldTime || 'Now'})`;
+  saveRpgSlot(slots.length, branchName);
+}
+
+function loadRpgSlot(slotIndex) {
+  const bot = bots.find(b => b.id === activeBotId);
+  if (!bot) return;
+  const slots = loadRpgSlots(bot.id);
+  const slot = slots[slotIndex];
+  if (!slot) return;
+
+  allChats[bot.id] = JSON.parse(JSON.stringify(slot.messages || []));
+  bot.rpg = JSON.parse(JSON.stringify(ensureBotRpg({ rpg: slot.rpg })));
+  bot.location = slot.location || '';
+  bot.relation = slot.relation || '';
+  bot.logs = slot.logs || '';
+
+  const locEl = document.getElementById('memLocation');
+  const relEl = document.getElementById('memRelation');
+  const logsEl = document.getElementById('memLogs');
+  if (locEl) locEl.value = bot.location;
+  if (relEl) relEl.value = bot.relation;
+  if (logsEl) logsEl.value = bot.logs;
+
+  saveChatsStorage();
+  saveLocalBotsOnly();
+  syncRpgUI();
+  renderChat();
+  renderRpgSlotsUI();
+}
+
+function renderRpgSlotsUI() {
+  const container = document.getElementById('rpgSlotsList');
+  if (!container || !activeBotId) return;
+  const slots = loadRpgSlots(activeBotId);
+
+  if (!slots.length) {
+    container.innerHTML = '<div class="muted" style="font-size:0.85rem;">No save slots yet.</div>';
+    return;
+  }
+
+      container.innerHTML = slots.map((slot, idx) => {
+    if (!slot) return '';
+    return '<div style="display:flex; gap:6px; align-items:center; justify-content:space-between; margin-top:6px;">'
+      + '<span style="font-size:0.85rem;">' + slot.label + ' <small>(' + (slot.savedAt || '') + ')</small></span>'
+      + '<span style="display:flex; gap:4px;">'
+      + '<button type="button" class="secondary sm-btn" onclick="loadRpgSlot(' + idx + ')">Load</button>'
+      + '<button type="button" class="secondary sm-btn" onclick="saveRpgSlot(' + idx + ')">Overwrite</button>'
+      + '</span></div>';
+  }).join('');
+
+}
+
 
 function toggleWhispers() {
   whisperEnabled = !whisperEnabled;
@@ -550,12 +698,115 @@ function renderChat() {
     row.innerHTML = `${avatar}<div class="msg"><div>${bodyHtml}</div><div class="msg-actions">
       <button class="msg-act-btn" onclick="editMsg(${index})">✏️</button>
       <button class="msg-act-btn" onclick="deleteMsg(${index})">🗑️</button>
+     <button class="msg-act-btn" title="${msg.pinned ? 'Unpin memory' : 'Pin memory'}" onclick="togglePinMsg(${index})">${msg.pinned ? '⭐' : '☆'}</button>
+     <button class="msg-act-btn" title="${activeSpeakIdx === index ? 'Stop audio' : 'Read aloud'}" onclick="speakMsg(${index})">${activeSpeakIdx === index ? '⏹️' : '🔊'}</button>
       ${pagerHtml}
     </div></div>`;
     box.appendChild(row);
   });
 
   scrollToBottom(false);
+}
+function togglePinMsg(index) {
+  const msgs = allChats[activeBotId] || [];
+  const msg = msgs[index];
+  if (!msg) return;
+  msg.pinned = !msg.pinned;
+  saveChatsStorage();
+  renderChat();
+}
+
+function getPinnedMemoryBlock(botId) {
+  const msgs = allChats[botId] || [];
+  const pinned = msgs
+    .filter(m => m && m.pinned)
+    .map(m => {
+      const text = Array.isArray(m.variants)
+        ? (m.variants[m.activeVariant || 0] || '')
+        : (m.text || '');
+      const speaker = m.role === 'user' ? 'User' : 'Character';
+      return `- [${speaker}]: ${text.trim()}`;
+    })
+    .filter(Boolean);
+
+  if (!pinned.length) return '';
+  return `Pinned Memories (always keep consistent):\n${pinned.slice(-8).join('\n')}`;
+}
+let activeSpeakIdx = -1;
+
+function speakMsg(index) {
+  if (!('speechSynthesis' in window)) {
+    alert('Text-to-speech is not supported in this browser.');
+    return;
+  }
+let forcedNextSpeakerId = ''; // '' means Auto
+
+
+function setNextSpeaker(botId) {
+  forcedNextSpeakerId = botId || '';
+  renderDirectorBar();
+}
+function renderDirectorBar() {
+  const bar = document.getElementById('directorBar');
+  if (!bar) return;
+
+  const bot = bots.find(b => b.id === activeBotId);
+  const members = (bot && String(bot.id).startsWith('grp_') && bot.name)
+    ? bot.name.split(' & ').map(n => ({ id: n.trim(), name: n.trim() }))
+    : [];
+
+  if (!members.length) {
+    bar.style.display = 'none';
+    return;
+  }
+
+  bar.style.display = 'flex';
+  const autoActive = forcedNextSpeakerId === '' ? 'active' : '';
+  const buttons = members.map(b => {
+    const active = forcedNextSpeakerId === b.id ? 'active' : '';
+    return `<button class="director-btn ${active}" onclick="setNextSpeaker('${b.id}')">${b.name}</button>`;
+  }).join('');
+
+  bar.innerHTML = `
+    <span class="director-label">Next speaker:</span>
+    <button class="director-btn ${autoActive}" onclick="setNextSpeaker('')">Auto</button>
+    ${buttons}
+  `;
+}
+
+
+  // If tapping the message already speaking, stop it
+  if (activeSpeakIdx === index && window.speechSynthesis.speaking) {
+    window.speechSynthesis.cancel();
+    activeSpeakIdx = -1;
+    renderChat();
+    return;
+  }
+
+  const msgs = allChats[activeBotId] || [];
+  const msg = msgs[index];
+  if (!msg) return;
+
+  const rawText = Array.isArray(msg.variants)
+    ? (msg.variants[msg.activeVariant || 0] || '')
+    : (msg.text || '');
+
+  // Strip *action* asterisks or extra markdown so it reads naturally
+  const cleanText = rawText.replace(/\*/g, '').trim();
+  if (!cleanText) return;
+
+  window.speechSynthesis.cancel();
+
+  const utter = new SpeechSynthesisUtterance(cleanText);
+  utter.rate = 1.0;
+  utter.pitch = 1.0;
+
+  activeSpeakIdx = index;
+  utter.onend = () => { activeSpeakIdx = -1; renderChat(); };
+  utter.onerror = () => { activeSpeakIdx = -1; renderChat(); };
+
+  renderChat();
+  window.speechSynthesis.speak(utter);
 }
 
 function switchVariant(idx, dir) {
@@ -587,7 +838,167 @@ function deleteMsg(i) {
 }
 
 function triggerGoOn() { sendMessage('goOn'); }
-function triggerWebtoon() { sendMessage('webtoon'); }
+const WEBTOON_STORAGE_KEY = 'yw_webtoon_moments';
+
+function openWebtoonStudio(seedFromChat = false) {
+  if (seedFromChat && typeof activeBotId !== 'undefined') {
+    const bot = bots.find(b => b.id === activeBotId);
+    const promptEl = document.getElementById('webtoonPrompt');
+    if (bot && promptEl && !promptEl.value.trim()) {
+      const recent = (allChats[activeBotId] || []).slice(-3)
+        .map(m => Array.isArray(m.variants) ? m.variants[m.activeVariant || 0] : (m.text || ''))
+        .join(' ');
+      promptEl.value = `${bot.name}: ${recent.slice(0, 240)}`;
+    }
+  }
+  renderWebtoonFeed();
+  showView('webtoonView');
+}
+
+function triggerWebtoon() {
+  openWebtoonStudio(true);
+}
+
+function loadWebtoonMoments() {
+  try {
+    return JSON.parse(localStorage.getItem(WEBTOON_STORAGE_KEY) || '[]');
+  } catch {
+    return [];
+  }
+}
+
+function saveWebtoonMoments(items) {
+  localStorage.setItem(WEBTOON_STORAGE_KEY, JSON.stringify(items));
+}
+
+async function createWebtoonEpisode() {
+  const style = document.getElementById('webtoonStyle')?.value || 'manhwa';
+  const count = Math.max(1, Math.min(6, Number(document.getElementById('webtoonPanels')?.value || 4)));
+  const prompt = document.getElementById('webtoonPrompt')?.value.trim() || '';
+  if (!prompt) return;
+
+  const bot = bots.find(b => b.id === activeBotId) || { name: 'Cast', prompt: '' };
+  const sysPrompt = buildSystemPrompt(bot, 'webtoon');
+  const scriptRaw = await runAIRequest(
+    `Write a ${count}-panel ${style} Webtoon episode script for: ${prompt}`,
+    sysPrompt,
+    null,
+    'webtoon'
+  );
+  if (!scriptRaw) return;
+
+  const chunks = scriptRaw.split(/\n\s*\n/).filter(Boolean).slice(0, count);
+  while (chunks.length < count) chunks.push(scriptRaw);
+
+  const panels = [];
+  for (let i = 0; i < count; i++) {
+    const panelScript = chunks[i];
+    const imgPrompt = `${style} webtoon vertical panel ${i + 1}/${count}, expressive characters, consistent outfit colors, ${bot.name}. ${panelScript.slice(0, 260)}`;
+    const img = (typeof generateWebtoonImage === 'function')
+      ? await generateWebtoonImage(imgPrompt)
+      : null;
+    panels.push({ img, text: panelScript });
+  }
+
+  const moments = loadWebtoonMoments();
+  moments.unshift({
+    id: 'wt_' + Date.now(),
+    style,
+    title: bot.name,
+    createdAt: new Date().toLocaleString(),
+    panels
+  });
+  saveWebtoonMoments(moments);
+  renderWebtoonFeed();
+}
+
+function renderWebtoonFeed() {
+  const feed = document.getElementById('webtoonFeed');
+  if (!feed) return;
+  const moments = loadWebtoonMoments();
+  if (!moments.length) {
+    feed.innerHTML = '<p>No Webtoon moments yet. Generate your first episode above.</p>';
+    return;
+  }
+
+    feed.innerHTML = moments.map(m => `
+    <article class="webtoon-card">
+      <div class="webtoon-meta">${m.title} • ${m.style} • ${m.createdAt}</div>
+      <div class="webtoon-strip">
+        ${m.panels.map(p => `
+          <article class="webtoon-panel ${p.img ? '' : 'webtoon-panel--placeholder'}">
+            ${p.img
+              ? `<img src="${p.img}" alt="Webtoon panel" />`
+              : `<div class="webtoon-panel__frame"><span class="webtoon-placeholder-badge">COMIC SCRIPT MODE</span><p class="webtoon-placeholder-note">Image quota unavailable</p></div>`
+            }
+            <div class="webtoon-caption">${stripRpgStateLines(p.text)}</div>
+          </article>
+            `).join('')}
+    </div>
+  </article>
+`).join('');
+}
+
+function stripRpgStateLines(text) {
+  return String(text || '')
+    .split('\n')
+    .filter(line => !/^\*{0,2}RPG State\b/i.test(line.trim()))
+    .join('\n')
+    .trim();
+}
+
+function createWebtoonPlaceholderCard(panelIndex, panelText, reason = 'Image quota unavailable') {
+  const cleanText = stripRpgStateLines(panelText);
+  const card = document.createElement('article');
+  card.className = 'webtoon-panel webtoon-panel--placeholder';
+
+  const header = document.createElement('div');
+  header.className = 'webtoon-panel__header';
+  header.textContent = `Panel ${panelIndex}`;
+
+  const frame = document.createElement('div');
+  frame.className = 'webtoon-panel__frame';
+  frame.innerHTML = `
+    <div class="webtoon-placeholder-badge">COMIC SCRIPT MODE</div>
+    <p class="webtoon-placeholder-note">${reason}</p>
+  `;
+
+  const body = document.createElement('div');
+  body.className = 'webtoon-panel__script';
+  body.textContent = cleanText || 'No script text for this panel.';
+
+  card.append(header, frame, body);
+  return card;
+}
+
+async function renderWebtoonPanel(container, panelIndex, promptText, panelText) {
+  const imgSrc = await generateWebtoonImage(promptText);
+
+  if (!imgSrc) {
+    container.appendChild(createWebtoonPlaceholderCard(panelIndex, panelText));
+    return;
+  }
+
+  const card = document.createElement('article');
+  card.className = 'webtoon-panel';
+
+  const img = document.createElement('img');
+  img.src = imgSrc;
+  img.alt = `Webtoon Panel ${panelIndex}`;
+  img.className = 'webtoon-panel__img';
+
+  const caption = document.createElement('div');
+  caption.className = 'webtoon-panel__script';
+  caption.textContent = stripRpgStateLines(panelText);
+
+  card.append(img, caption);
+  container.appendChild(card);
+}
+
+
+
+  
+
 
 async function autoSummarizeMemory() {
   const bot = bots.find(b => b.id === activeBotId);

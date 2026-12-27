@@ -104,6 +104,26 @@
       </div>
     </div>
   </div>
+<!-- WEBTOON STUDIO VIEW -->
+<div id="webtoonView" class="view">
+  <div class="webtoon-header">
+    <h2>Webtoon Moments</h2>
+    <button class="secondary" onclick="showView('chatView')">Back to Chat</button>
+  </div>
+
+  <div class="webtoon-controls">
+    <select id="webtoonStyle">
+      <option value="anime">Anime</option>
+      <option value="manhwa">Manhwa</option>
+      <option value="spark">Spark Style</option>
+    </select>
+    <input id="webtoonPanels" type="number" min="1" max="6" value="4" />
+    <textarea id="webtoonPrompt" placeholder="Scene or dialogue script..."></textarea>
+    <button onclick="createWebtoonEpisode()">Generate Episode</button>
+  </div>
+
+  <div id="webtoonFeed" class="webtoon-feed"></div>
+</div>
 
   <!-- YOU & API / SETTINGS VIEW -->
   <div id="profileView" class="view">
@@ -214,6 +234,7 @@
         <button class="secondary sm-btn" onclick="showView('homeView')">←</button>
         <strong id="activeBotTitle">Character</strong>
         <span id="guardBadge" class="guard-pill hidden">SFW Guard</span>
+              <span id="moodBadge" class="guard-pill" style="cursor:pointer;" onclick="toggleChatDrawer()">Neutral • 50</span>
       </div>
       <button class="secondary sm-btn" style="font-size:1rem;" onclick="toggleChatDrawer()">☰</button>
     </div>
@@ -248,6 +269,35 @@
       <textarea id="memLogs" style="min-height:60px;" placeholder="Persistent session logs..." onchange="saveOrganicMemory()"></textarea>
       <button class="secondary" onclick="autoSummarizeMemory()">✨ Auto-Update Logs</button>
       <hr class="divider" />
+      <div id="rpgPanel" class="panel-box" style="margin-top:10px;">
+  <strong>RPG Tracker</strong>
+  <label>Bond (<span id="rpgBondLabel">Acquaintance • 50</span>)
+    <input id="rpgBond" type="range" min="0" max="100" value="50" oninput="saveBotRpgFromUI()" />
+  </label>
+  <label>Mood
+    <input id="rpgMood" type="text" placeholder="Neutral" onchange="saveBotRpgFromUI()" />
+  </label>
+  <label>World Time / Location
+    <input id="rpgTime" type="text" placeholder="Day 1 • Evening" onchange="saveBotRpgFromUI()" />
+  </label>
+  <label>Gold / Currency
+    <input id="rpgCurrency" type="number" value="0" onchange="saveBotRpgFromUI()" />
+  </label>
+  <label>Inventory
+    <textarea id="rpgInventory" rows="2" placeholder="Torch, health potion..." onchange="saveBotRpgFromUI()"></textarea>
+  </label>
+  <label>Active Quest
+    <input id="rpgQuest" type="text" placeholder="Find the citadel key" onchange="saveBotRpgFromUI()" />
+  </label>
+</div> 
+  <hr class="divider" />
+  <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;">
+    <button type="button" class="secondary sm-btn" onclick="saveRpgSlot(0, 'Save 1')">Save 1</button>
+    <button type="button" class="secondary sm-btn" onclick="saveRpgSlot(1, 'Save 2')">Save 2</button>
+    <button type="button" class="secondary sm-btn" onclick="branchRpgStory()">Branch Here</button>
+  </div>
+  <div id="rpgSlotsList"></div>
+<hr class="divider" />
       <button id="drawerEditBtn" class="secondary" onclick="editActiveBot()">✏️ Edit Character</button>
       <button class="secondary" onclick="archiveCurrentChat()">📦 Save to Archives</button>
       <button class="secondary" onclick="shareBot(activeBotId)">📤 Share Bot Code</button>
@@ -278,7 +328,7 @@
     <div id="inputBar">
       <textarea id="userInput" placeholder="Message..." onkeydown="handleInputKey(event)"></textarea>
       <button id="sendBtn" onclick="sendMessage()">Send</button>
-    </div>
+    </div> <div id="directorBar" class="director-bar" style="display:none;"></div>
   </div>
 
   <!-- BOTTOM NAV -->

@@ -92,6 +92,30 @@ function getTriggeredLoreContext(bot) {
   return 'Triggered Lore: ' + matched.map(m => m.content).join(' | ');
 }
 
+function ensureBotRpg(bot) {
+  if (!bot.rpg) {
+    bot.rpg = {
+      bond: 50, // 0 (Hostile) to 100 (Soulmate)
+      mood: 'Neutral',
+      currency: 0,
+      inventory: '',
+      quest: '',
+      worldTime: 'Day 1 • Evening'
+    };
+  }
+  return bot.rpg;
+}
+
+function getBondLabel(val) {
+  const n = Number(val) || 0;
+  if (n < 15) return 'Hostile';
+  if (n < 30) return 'Wary';
+  if (n < 50) return 'Acquaintance';
+  if (n < 65) return 'Friendly';
+  if (n < 80) return 'Close';
+  if (n < 92) return 'Devoted';
+  return 'Soulmate';
+}
 
 function buildSystemPrompt(bot, special = null) {
   const persona = personas.find(p => p.id === activePersonaId);
@@ -116,10 +140,16 @@ function buildSystemPrompt(bot, special = null) {
   let extraRule = '';
   if (special === 'goOn') extraRule = 'Continue the scene naturally.';
   if (special === 'webtoon') extraRule = 'Format as a 4-panel Webtoon script: [Panel 1 - Visual & Angle], Dialogue, SFX.';
+if (typeof forcedNextSpeakerId !== 'undefined' && forcedNextSpeakerId && String(bot.id).startsWith('grp_')) {
+  extraRule += ` Next response MUST be written from ${forcedNextSpeakerId}'s point of view.`;
+}
 
    const loreText = getTriggeredLoreContext(bot);
+     const rpg = ensureBotRpg(bot);
+  const rpgText = `RPG State — Bond: ${rpg.bond}/100 (${getBondLabel(rpg.bond)}), Mood: ${rpg.mood}, Time: ${rpg.worldTime}, Gold: ${rpg.currency}, Inventory: ${rpg.inventory || 'None'}, Active Quest: ${rpg.quest || 'None'}.`;
 
-  return `You are in "AI YourWorld". ${pText}. Character: ${bot.name}. Lore: ${bot.prompt}. Example Dialogue: ${bot.dialogue || 'Natural'}. ${memText} ${ratingRule} Mode: ${modeRules} ${wRule} ${extraRule} ${loreText} Stay in character.`;
+
+  return `You are in "AI YourWorld". ${pText}. Character: ${bot.name}. Lore: ${bot.prompt}. Example Dialogue: ${bot.dialogue || 'Natural'}. ${memText} ${ratingRule} Mode: ${modeRules} ${wRule} ${extraRule} ${loreText} ${rpgText} Stay in character.`;
 }
 
 
@@ -230,5 +260,65 @@ async function generateReplyChips() {
     renderReplyChips(chips);
   } catch (e) {
     renderReplyChips(['*Smiles softly.* "Tell me more."', 'Wait—what did you mean?', '*Steps closer.*']);
+  }
+}
+
+async function generateWebtoonImage(promptText) {
+  const keyInput = document.getElementById('imageApiKey') || document.getElementById('apiKey');
+  const apiKey = keyInput ? keyInput.value.trim() : '';
+  if (!apiKey) return null;
+
+  const providerEl = document.getElementById('imageProvider') || document.getElementById('provider');
+  const provider = providerEl ? providerEl.value : 'gemini';
+
+  try {
+    if (provider === 'gemini') {
+      const model = 'gemini-3.1-flash-image';
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: promptText }] }],
+          generationConfig: { responseModalities: ['IMAGE'] }
+        })
+      });
+      if (!res.ok) {
+        console.warn('Gemini image error:', res.status, await res.text().catch(() => ''));
+        return null;
+      }
+      const data = await res.json();
+      const parts = data?.candidates?.[0]?.content?.parts || [];
+      const imgPart = parts.find(p => p.inlineData?.data);
+      return imgPart
+        ? `data:${imgPart.inlineData.mimeType || 'image/png'};base64,${imgPart.inlineData.data}`
+        : null;
+    }
+
+    // Optional OpenAI-compatible images endpoint fallback if you use a proxy/key there
+    const res = await fetch('https://api.openai.com/v1/images/generations', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${apiKey}`
+      },
+      body: JSON.stringify({
+        model: 'gpt-image-1',
+        prompt: promptText,
+        size: '1024x1024'
+      })
+    });
+    if (!res.ok) {
+      console.warn('OpenAI image error:', res.status, await res.text().catch(() => ''));
+      return null;
+    }
+
+    const data = await res.json();
+    const b64 = data?.data?.[0]?.b64_json;
+    if (b64) return `data:image/png;base64,${b64}`;
+    return data?.data?.[0]?.url || null;
+  } catch (err) {
+    console.warn('Webtoon image exception:', err);
+    return null;
   }
 }

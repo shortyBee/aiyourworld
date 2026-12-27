@@ -274,3 +274,113 @@ textarea { resize: vertical; min-height: 75px; }
   color: #f4f4f8;
   font-size: 0.92rem;
 }
+
+.director-bar {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 6px 10px;
+  font-size: 12px;
+}
+.director-label { opacity: 0.7; }
+.director-btn {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.2);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.director-btn.active {
+  background: #7c5cff;
+  border-color: #7c5cff;
+  color: #fff;
+}
+.msg img {
+  max-width: 100%;
+  border-radius: 12px;
+  margin-bottom: 8px;
+  display: block;
+}
+.webtoon-feed {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 12px;
+}
+.webtoon-card {
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid rgba(255,255,255,0.14);
+}
+.webtoon-strip {
+  display: flex;
+  flex-direction: column;
+}
+.webtoon-panel {
+  position: relative;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+}
+.webtoon-panel img {
+  width: 100%;
+  display: block;
+}
+.webtoon-caption {
+  padding: 10px 12px;
+  white-space: pre-wrap;
+  font-size: 14px;
+}
+
+.webtoon-panel--placeholder {
+  border: 2px solid #2c2f3a;
+  border-radius: 10px;
+  background: #14161d;
+  overflow: hidden;
+  margin-bottom: 14px;
+}
+
+.webtoon-panel__header {
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  background: #1f2330;
+  color: #e6e9f2;
+}
+
+.webtoon-panel__frame {
+  padding: 20px 14px;
+  text-align: center;
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 255, 255, 0.03),
+    rgba(255, 255, 255, 0.03) 10px,
+    transparent 10px,
+    transparent 20px
+  );
+  border-bottom: 1px solid #2c2f3a;
+}
+
+.webtoon-placeholder-badge {
+  display: inline-block;
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  border-radius: 4px;
+  background: #2d3347;
+  color: #c8d2f0;
+}
+
+.webtoon-placeholder-note {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: #9aa3b8;
+}
+
+.webtoon-panel__script {
+  padding: 12px;
+  white-space: pre-wrap;
+  line-height: 1.45;
+  color: #eef1f8;
+}
